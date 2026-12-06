@@ -33,7 +33,11 @@ await() {
         sleep 0.2
     done
     printf 'Timed out: %s\n' "$*" >&2
-    if declare -f status >/dev/null; then status >&2 || true; fi
+    if declare -f status >/dev/null; then
+        status >&2 || true
+        fixture >&2 || true
+        ipc shell listShellConfig | jq -c '.bar.position' >&2 || true
+    fi
     hyprctl -j cursorpos >&2 || true
     hyprctl -j layers | jq -c '[.. | objects | select(.namespace? == "omarchy-bar")]' >&2 || true
     hyprctl -j monitors | jq -c '[.[] | {name, width, height, activeWorkspace}]' >&2 || true
@@ -47,8 +51,16 @@ instance_ready() {
     HYPRLAND_INSTANCE_SIGNATURE=$(hyprctl -j instances 2>/dev/null | jq -er '.[0].instance' 2>/dev/null)
 }
 await instance_ready
-quickshell -p "$OMARCHY_PATH/shell" > shell.log 2>&1 &
-qt_pid=$!
+start_shell() {
+    quickshell -p "$OMARCHY_PATH/shell" >> shell.log 2>&1 &
+    qt_pid=$!
+}
+stop_shell() {
+    kill "$qt_pid"
+    wait "$qt_pid" || true
+    qt_pid=""
+}
+start_shell
 
 ipc() { quickshell ipc -p "$OMARCHY_PATH/shell" call "$@"; }
 status() { ipc "$plugin" status; }
@@ -58,6 +70,7 @@ window_shown() {
 }
 adapter_attached() { status 2>/dev/null | jq -e '.enabled and (.screens | length > 0)' >/dev/null 2>&1; }
 count_actions() { status | jq -e --argjson count "$1" '.completed == $count and .actionError == ""' >/dev/null; }
+fixture_ready() { fixture | jq -e '.point != null' >/dev/null; }
 fixture_count() {
     fixture | jq -e --argjson wheels "$1" --argjson clicks "$2" '(.wheels == $wheels) and (.clicks == $clicks)' >/dev/null
 }
@@ -87,21 +100,41 @@ set_config() {
     write_config
 }
 
+bar_layer() {
+    hyprctl -j layers | jq -ce '[.. | objects | select(.namespace? == "omarchy-bar" and .w > 0 and .h > 0)] | first'
+}
+bar_rect() { bar_layer | jq -er '[.x, .y, .w, .h] | @tsv'; }
 point() {
     local x=$1 y=$2 event=$3 width height
     read -r width height < <(hyprctl -j monitors | jq -r '.[0] | [.width, .height] | @tsv')
-    if [[ $x == gap ]]; then x=$((width / 2)); fi
-    ./pointer "$x" 64 "$width" "$height" move
+    ./pointer "$((width / 2))" "$((height / 2))" "$width" "$height" move
     ./pointer "$x" "$y" "$width" "$height" "$event"
 }
+point_gap() {
+    local x y width height
+    read -r x y width height < <(bar_rect)
+    point "$((x + width / 2))" "$((y + height / 2))" "$1"
+}
+point_fixture() {
+    local x y width height widget_x widget_y
+    await fixture_ready
+    read -r x y width height < <(bar_rect)
+    read -r widget_x widget_y < <(fixture | jq -er '.point | [.x, .y] | @tsv')
+    # A fresh popup can displace the layer's origin or resize its window.
+    if (( widget_x >= width )); then widget_x=$((width - 1)); fi
+    if (( widget_y >= height )); then widget_y=$((height - 1)); fi
+    point "$((x + widget_x))" "$((y + widget_y))" "$1"
+}
 await adapter_attached
-point gap 12 vertical
+await fixture_ready
+await bar_layer >/dev/null
+point_gap vertical
 await count_actions 1
 grep -Fx 'audio output volume +5' actions.log
-point 44 12 vertical
+point_fixture vertical
 await fixture_count 1 0
 count_actions 1
-point 44 12 click
+point_fixture click
 await fixture_count 1 1
 printf 'PASS wheel and click delivery in the stock bar\n'
 
@@ -118,39 +151,39 @@ omarchy-shell shell hide "$plugin"
 printf 'PASS direct and native menu settings entry points\n'
 
 set_config fallback vertical
-point 44 12 vertical
+point_fixture vertical
 await fixture_count 2 1
 count_actions 1
-point gap 12 vertical
+point_gap vertical
 await count_actions 2
 tail -1 actions.log | grep -Fx 'audio output volume +7'
 
 set_config override vertical
-point 44 12 vertical
+point_fixture vertical
 await count_actions 3
 fixture_count 2 1
 set_config empty horizontal
-point gap 12 horizontal
+point_gap horizontal
 await count_actions 4
 printf 'PASS fallback, override, horizontal wheel and live update\n'
 
 printf '{' > "$config"
 sleep 0.35
-point gap 12 horizontal
+point_gap horizontal
 await count_actions 5
 status | jq -e '.configError != ""' >/dev/null
 printf 'PASS invalid settings preserve the last valid update\n'
 
 set_config empty vertical
-point gap 12 finger
+point_gap finger
 sleep 0.25
 count_actions 5
 jq '.touchpad = true' "$config" > "$config.tmp"
 mv -- "$config.tmp" "$config"
 sleep 0.35
-point gap 12 finger
+point_gap finger
 await count_actions 6
-point gap 12 vertical
+point_gap vertical
 await count_actions 7
 tail -1 actions.log | grep -Fx 'audio output volume +7'
 printf 'PASS touchpad-style axis input follows the setting and preserves wheel units\n'
@@ -163,7 +196,7 @@ wtype -M ctrl -k a -m ctrl "$updated" -M ctrl -k s -m ctrl
 panel_saved() { jq -e '.bindings[0].action.step == 9' "$config" >/dev/null; }
 await panel_saved
 omarchy-shell shell hide "$plugin"
-point gap 12 vertical
+point_gap vertical
 await count_actions 8
 tail -1 actions.log | grep -Fx 'audio output volume +9'
 printf 'PASS the settings panel persists a live change\n'
@@ -171,7 +204,7 @@ printf 'PASS the settings panel persists a live change\n'
 workspace_number() { hyprctl -j activeworkspace | jq -r '.id'; }
 initial_workspace=$(workspace_number)
 set_action '{"type":"workspace"}'
-point gap 12 vertical
+point_gap vertical
 await count_actions 9
 workspace_changed() { [[ $(workspace_number) -eq $((initial_workspace + 1)) ]]; }
 await workspace_changed
@@ -184,7 +217,7 @@ test_windows() {
 await test_windows
 selected_title=$(hyprctl -j activewindow | jq -r '.title')
 set_action '{"type":"window"}'
-point gap 12 vertical
+point_gap vertical
 await count_actions 10
 window_changed() {
     local title
@@ -198,22 +231,22 @@ python3 media.py &
 media_pid=$!
 await test -f media.ready
 set_action '{"type":"media"}'
-point gap 12 vertical
+point_gap vertical
 await count_actions 11
 await grep -Fx 'Next' media.log
 set_action '{"type":"media-seek","step":8}'
-point gap 12 vertical
+point_gap vertical
 await count_actions 12
 await grep -Fx 'Seek 8000000' media.log
 printf 'PASS MPRIS track switching and seeking\n'
 
 set_action '{"type":"sequence","actions":[{"type":"command","positive":["record-argument","a;b"],"negative":["true"]},{"type":"volume","step":3}]}'
-point gap 12 vertical
+point_gap vertical
 await count_actions 13
 tail -2 actions.log | head -1 | grep -Fx 'program <a;b>'
 tail -1 actions.log | grep -Fx 'audio output volume +3'
 set_action '{"type":"sequence","actions":[{"type":"command","positive":["false"],"negative":["true"]},{"type":"volume","step":4}]}'
-point gap 12 vertical
+point_gap vertical
 action_failed() { status | jq -e '.completed == 13 and (.actionError | contains("exit 1"))' >/dev/null; }
 await action_failed
 sleep 0.25
@@ -240,7 +273,7 @@ sink_volume() {
 await sink_volume 40%
 touch real-audio
 set_action '{"type":"volume","step":5}'
-point gap 12 vertical
+point_gap vertical
 await count_actions 14
 if ! await sink_volume 45%; then
     pactl get-sink-volume bar_scroll_test >&2
@@ -248,37 +281,19 @@ if ! await sink_volume 45%; then
 fi
 printf 'PASS Omarchy volume command changes an isolated PipeWire sink\n'
 
-bar_layer() {
-    hyprctl -j layers | jq -ce '[.. | objects | select(.namespace? == "omarchy-bar")] | first'
+configured_edge() {
+    ipc shell listShellConfig | jq -e --arg edge "$1" '.bar.position == $edge' >/dev/null
 }
 bar_at() {
     local edge=$1 width height
     read -r width height < <(hyprctl -j monitors | jq -r '.[0] | [.width, .height] | @tsv')
-    case "$edge" in
-        top) bar_layer | jq -e --argjson width "$width" '.y == 0 and .w == $width and .h > 0' >/dev/null ;;
-        bottom) bar_layer | jq -e --argjson height "$height" '.y > 0 and .y + .h == $height' >/dev/null ;;
-        left) bar_layer | jq -e --argjson height "$height" '.x == 0 and .h == $height and .w > 0' >/dev/null ;;
-        right) bar_layer | jq -e --argjson width "$width" '.x > 0 and .x + .w == $width' >/dev/null ;;
-    esac
+    bar_layer | jq -e --arg edge "$edge" --argjson width "$width" --argjson height "$height" '
+        if $edge == "top" then .w > .h and .y < ($height / 2)
+        elif $edge == "bottom" then .w > .h and .y >= ($height / 2)
+        elif $edge == "left" then .h > .w and .x < ($width / 2)
+        else .h > .w and .x >= ($width / 2)
+        end' >/dev/null
 }
-bar_scroll() {
-    local x y bar_width bar_height width height
-    read -r x y bar_width bar_height < <(bar_layer | jq -r '[.x, .y, .w, .h] | @tsv')
-    read -r width height < <(hyprctl -j monitors | jq -r '.[0] | [.width, .height] | @tsv')
-    ./pointer "$((width / 2))" "$((height / 2))" "$width" "$height" move
-    ./pointer "$((x + bar_width / 2))" "$((y + bar_height / 2))" "$width" "$height" vertical
-}
-rm -- real-audio
-expected=14
-for edge in bottom left right top; do
-    omarchy bar position "$edge"
-    await bar_at "$edge"
-    bar_scroll
-    expected=$((expected + 1))
-    await count_actions "$expected"
-done
-printf 'PASS scrolling in all four native bar positions\n'
-
 two_screens() { status | jq -e '(.screens | length) == 2' >/dev/null; }
 one_screen() { status | jq -e '(.screens | length) == 1' >/dev/null; }
 hyprctl output create headless BAR-SCROLL-TEST
@@ -287,9 +302,24 @@ hyprctl output remove BAR-SCROLL-TEST
 await one_screen
 printf 'PASS a second bar attaches and detaches with its monitor\n'
 
+# Test the plugin against each stock layout starting from a freshly mounted
+# bar. This keeps the wheel assertion independent of Omarchy's edge animation.
+rm -- real-audio
+for edge in bottom left right top; do
+    omarchy bar position "$edge"
+    stop_shell
+    start_shell
+    await adapter_attached
+    await configured_edge "$edge"
+    await bar_at "$edge"
+    point_gap vertical
+    await count_actions 1
+done
+printf 'PASS scrolling in all four native bar positions\n'
+
 omarchy plugin remove "$plugin" --yes
 ipc shell listPlugins | jq -e --arg id "$plugin" 'all(.[]; .id != $id)' >/dev/null
 test -s "$config"
-point 44 12 vertical
-await fixture_count 3 1
+point_fixture vertical
+await fixture_count 1 0
 printf 'PASS uninstall preserves local settings and native widget services\n'

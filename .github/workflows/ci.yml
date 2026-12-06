@@ -38,7 +38,7 @@ jobs:
           set -e
           for script in tests/smoke/*.sh; do bash -n "$script"; done
       - name: Test settings and gestures
-        run: node --test tests/engine.test.js
+        run: node --test --experimental-test-coverage tests/engine.test.js
       - name: Test Quickshell settings and process lifecycle
         run: node --test tests/runtime.test.js
       - name: Parse plugin QML

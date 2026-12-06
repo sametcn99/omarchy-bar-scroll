@@ -121,3 +121,44 @@ test("microphone and keyboard actions use native commands", () => {
     assert.deepEqual(commandFor({ type: "keyboard-light" }, "positive", 1, ""),
         ["omarchy", "brightness", "keyboard", "up"]);
 });
+
+test("each action offered by the editor has a valid default", () => {
+    for (const type of bindings.actionTypes) {
+        const action = bindings.actionTemplate(type, {});
+        assert.deepEqual(configWith([[{}, action]]).bindings[0].action, action, type);
+    }
+    assert.deepEqual(bindings.actionTemplate("brightness", { type: "volume", step: 8 }),
+        { type: "brightness", step: 8 });
+    assert.equal(commandFor({ type: "media" }, "negative", 1, "DP-1"), null);
+});
+
+test("program arguments require only the requested directions and reject oversized vectors", () => {
+    const action = { type: "command", negative: ["printf", "%s\n", "value"], positive: ["true"] };
+    const config = configWith([[{ direction: "negative" }, action]]);
+    config.allowCommands = true;
+    assert.equal(bindings.match(config, input), null);
+    assert.deepEqual(commandFor(bindings.match(config, { ...input, direction: "negative" }).action,
+        "negative", 1, "DP-1"), action.negative);
+    assert.throws(() => configWith([[{}, { type: "command", negative: ["true"] }]]), /positive/);
+    assert.throws(() => configWith([[{ direction: "negative" }, {
+        type: "command", negative: ["true", ...Array(16).fill("arg")]
+    }]]), /up to 15 arguments/);
+});
+
+test("malformed binding containers and options do not get coerced", () => {
+    assert.throws(() => bindings.validate({ ...bindings.defaults(), enabled: 1 }), /true or false/);
+    assert.throws(() => bindings.validate({ ...bindings.defaults(), bindings: {} }), /at most 32/);
+    assert.throws(() => configWith([[{ modifiers: ["alt", "alt"] }]]), /unique supported modifiers/);
+    const config = bindings.defaults();
+    config.bindings[0].gesture.typo = true;
+    assert.throws(() => bindings.validate(config), /typo is unknown/);
+});
+
+test("large wheel bursts cap the work and preserve only a fractional remainder", () => {
+    const burst = gestures.collect(null, { delta: 1290, unit: 120 }, "wheel", 0);
+    assert.equal(burst.steps, 8);
+    assert.equal(burst.rest.carry, 90);
+    const next = { delta: 30, unit: 120 };
+    assert.equal(gestures.collect(burst.rest, next, "wheel", 239).steps, 1);
+    assert.equal(gestures.collect(burst.rest, next, "wheel", 240).steps, 0);
+});

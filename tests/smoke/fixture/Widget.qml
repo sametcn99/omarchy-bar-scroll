@@ -8,6 +8,17 @@ Ui.BarWidget {
     implicitHeight: barSize
     readonly property var service: bar && bar.shell ? bar.shell.serviceFor(moduleName) : null
 
+    property var attachedService: null
+
+    onServiceChanged: {
+        if (attachedService)
+            attachedService.detach(fixture);
+        attachedService = service;
+        if (attachedService)
+            attachedService.attach(fixture);
+    }
+    Component.onDestruction: if (attachedService) attachedService.detach(fixture)
+
     Ui.WidgetButton {
         bar: fixture.bar
         width: fixture.width
