@@ -2,6 +2,8 @@
 
 Assign actions to mouse-wheel gestures on the built-in Omarchy bar. The default binding adjusts volume in the empty parts of the bar. Bar Scroll adds no visible indicator and runs in the existing Omarchy shell.
 
+![Bar Scroll settings with a Shift and vertical wheel gesture for screen brightness](docs/screenshots/gesture-editor.png)
+
 ## Install
 
 Bar Scroll targets the built-in bar in **Omarchy 4.6.0** with Quickshell 0.3.2.
@@ -38,6 +40,8 @@ The panel supports output volume, microphone level, screen and keyboard backligh
 Configured programs require **Allow configured programs to run**. In **Edit JSON**, set each direction to an array with the executable followed by its arguments. For example, `"positive": ["playerctl", "next"]`. Arguments are passed directly to the program.
 
 The [settings reference](docs/settings.md) covers the JSON fields, action parameters, and examples. **Edit JSON** can copy or paste configurations through the clipboard. **Save** or **Ctrl+S** applies a valid configuration.
+
+![Bar Scroll JSON editor showing screen brightness and volume bindings](docs/screenshots/json-editor.png)
 
 Check the attachment and action status from the terminal.
 
