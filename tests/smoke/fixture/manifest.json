@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "test.bar-scroll-fixture",
+  "name": "Scroll test widget",
+  "version": "1.0.0",
+  "kinds": ["bar-widget", "service"],
+  "entryPoints": { "barWidget": "Widget.qml", "service": "Service.qml" },
+  "barWidget": { "defaultSection": "left", "allowMultiple": false }
+}

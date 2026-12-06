@@ -43,5 +43,14 @@
   "close": "Close",
   "loading": "Waiting for the Bar Scroll service…",
   "screenStatus": "Active on %1",
-  "screenUnavailable": "No compatible bar surface is attached"
+  "screenUnavailable": "No compatible bar surface is attached",
+  "microphone": "Microphone level",
+  "keyboard-light": "Keyboard backlight",
+  "window": "Cycle windows",
+  "media-seek": "Seek in media",
+  "sequence": "Run action sequence",
+  "sequenceJson": "Edit the list of actions in JSON.",
+  "seconds": "Step (seconds)",
+  "copyJson": "Copy JSON",
+  "pasteJson": "Paste JSON"
 }

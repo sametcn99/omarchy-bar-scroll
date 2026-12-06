@@ -1,0 +1,15 @@
+# Testing
+
+GitHub Actions validates the manifest against the Omarchy 4.6.0 validator and runs the settings, parsing, and Qt wheel delivery tests.
+
+Run the same checks locally from the repository root.
+
+```sh
+omarchy plugin validate .
+node --test tests/engine.test.js
+QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software /usr/lib/qt6/bin/qmltestrunner -input tests
+```
+
+Run `tests/smoke/run.sh` from an Omarchy Wayland session to check the real bar, menu, settings overlay, and action execution. It launches a nested Hyprland compositor in a Bubblewrap sandbox with a temporary home and session bus. The test requires Bubblewrap, a C compiler, Wayland headers and scanner, `curl`, `jq`, `wtype`, Python with D-Bus and GLib bindings, and the standard PipeWire tools. It downloads the pinned Wayland virtual pointer protocol before launching the sandbox. Set `BAR_SCROLL_KEEP_SMOKE=1` to retain logs and `BAR_SCROLL_SCREENSHOT=1` to capture the panel with `grim`.
+
+The smoke tests exercise pointer delivery, settings saves, menu IPC, the startup and teardown of a second bar, workspace and window switching, an isolated MPRIS player, action sequence order, and volume adjustment on a virtual PipeWire sink. Screen and keyboard backlight behavior depends on the hardware that Omarchy detects.

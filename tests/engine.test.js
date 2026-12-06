@@ -94,3 +94,30 @@ test("hardware commands use the originating monitor and bounded volume", () => {
     assert.deepEqual(commandFor({ type: "volume", step: 20 }, "positive", 8, "HDMI-A-1"),
         ["omarchy", "audio", "output", "volume", "+100"]);
 });
+
+test("action sequences validate each item and honor command opt-in", () => {
+    const action = {
+        type: "sequence",
+        actions: [{ type: "volume", step: 5 }, { type: "command", positive: ["echo", "ok"] }]
+    };
+    const config = configWith([[{ direction: "positive" }, action]]);
+    assert.equal(bindings.match(config, input), null);
+    config.allowCommands = true;
+    assert.deepEqual(bindings.match(config, input).action, action);
+    assert.throws(() => configWith([[{ direction: "positive" }, {
+        type: "sequence", actions: [volume, action]
+    }]]), /non-nested/);
+});
+
+test("Qt Wayland Alt axis normalization and physical wheel steps", () => {
+    const sample = gestures.sample({ x: 120, y: 0 }, { x: 15, y: 0 }, false, false, true);
+    assert.deepEqual(sample, { axis: "vertical", direction: "positive", delta: 120, unit: 120 });
+    assert.equal(gestures.collect(null, sample, "alt", 0).steps, 1);
+});
+
+test("microphone and keyboard actions use native commands", () => {
+    assert.deepEqual(commandFor({ type: "microphone", step: 4 }, "negative", 2, ""),
+        ["wpctl", "set-volume", "--limit", "1.0", "@DEFAULT_AUDIO_SOURCE@", "8%-"]);
+    assert.deepEqual(commandFor({ type: "keyboard-light" }, "positive", 1, ""),
+        ["omarchy", "brightness", "keyboard", "up"]);
+});

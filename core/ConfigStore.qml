@@ -6,8 +6,7 @@ import "Bindings.js" as Bindings
 Item {
     id: root
 
-    property string path: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config")
-        + "/omarchy/bar-scroll.json"
+    property string path: Quickshell.env("HOME") + "/.config/omarchy/bar-scroll.json"
     property var config: null
     property string rawText: ""
     property string loadError: ""

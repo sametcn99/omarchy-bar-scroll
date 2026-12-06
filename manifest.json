@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "sametcn99.bar-scroll",
   "name": "Bar Scroll",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "author": "sametcn99",
   "description": "Configurable mouse-wheel gestures on the Omarchy bar",
   "kinds": [
@@ -21,5 +21,7 @@
     "category": "Tools",
     "allowMultiple": false,
     "defaultSection": "left"
-  }
+  },
+  "homepage": "https://github.com/sametcn99/omarchy-bar-scroll",
+  "license": "MIT"
 }

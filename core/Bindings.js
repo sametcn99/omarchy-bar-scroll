@@ -4,6 +4,9 @@ const axes = ["vertical", "horizontal"];
 const directions = ["both", "positive", "negative"];
 const regions = ["any", "left", "center", "right"];
 const maxBindings = 32;
+const actionTypes = ["volume", "brightness", "microphone", "keyboard-light", "workspace",
+    "window", "media", "media-seek", "command", "sequence"];
+const variableStep = ["volume", "brightness", "microphone", "media-seek"];
 const maxLength = 65536;
 
 function defaults() {
@@ -50,24 +53,29 @@ function integer(value, min, max, path) {
 
 function argv(value, path) {
     if (!Array.isArray(value) || value.length < 1 || value.length > 16
-            || value.some(arg => typeof arg !== "string" || arg.length > 512 || /[\x00-\x1f]/.test(arg))
+            || value.some(arg => typeof arg !== "string" || arg.length > 512 || /\x00/.test(arg))
             || !value[0].trim())
         throw new Error(path + " must be a program and up to 15 arguments");
     return value.slice();
 }
 
-function validateAction(value, path, direction) {
-    const type = value && choice(value.type, ["volume", "brightness", "workspace", "media", "command"], path + ".type");
-    switch (type) {
-    case "volume":
-    case "brightness":
+function actionTemplate(type, previous) {
+    if (variableStep.includes(type))
+        return { type, step: previous.step || 5 };
+    if (type === "command")
+        return { type, positive: ["true"], negative: ["true"] };
+    if (type === "sequence")
+        return { type, actions: [{ type: "volume", step: 5 }, { type: "media" }] };
+    return { type };
+}
+
+function validateAction(value, path, direction, allowSequence = true) {
+    const type = choice(value && value.type, actionTypes, path + ".type");
+    if (variableStep.includes(type)) {
         object(value, ["type", "step"], path);
         return { type, step: integer(value.step, 1, 20, path + ".step") };
-    case "workspace":
-    case "media":
-        object(value, ["type"], path);
-        return { type };
-    case "command": {
+    }
+    if (type === "command") {
         object(value, ["type", "positive", "negative"], path);
         const action = { type };
         if (direction !== "negative" || value.positive !== undefined)
@@ -76,9 +84,22 @@ function validateAction(value, path, direction) {
             action.negative = argv(value.negative, path + ".negative");
         return action;
     }
-    default:
-        throw new Error(path + " must specify an action");
+    if (type === "sequence") {
+        object(value, ["type", "actions"], path);
+        if (!allowSequence || !Array.isArray(value.actions) || value.actions.length < 2 || value.actions.length > 4)
+            throw new Error(path + " must contain two to four non-nested actions");
+        return {
+            type,
+            actions: value.actions.map((action, index) =>
+                validateAction(action, path + ".actions[" + index + "]", direction, false))
+        };
     }
+    object(value, ["type"], path);
+    return { type };
+}
+
+function usesProgram(action) {
+    return action.type === "command" || (action.type === "sequence" && action.actions.some(usesProgram));
 }
 
 function validateBinding(value, index) {
@@ -154,7 +175,7 @@ function match(config, gesture) {
     let rank = -1;
     for (const [index, binding] of config.bindings.entries()) {
         const rule = binding.gesture;
-        if ((binding.action.type === "command" && !config.allowCommands)
+        if ((!config.allowCommands && usesProgram(binding.action))
                 || rule.axis !== gesture.axis
                 || rule.modifiers.join(",") !== gesture.modifiers.join(",")
                 || (rule.direction !== "both" && rule.direction !== gesture.direction)
@@ -172,4 +193,4 @@ function match(config, gesture) {
 }
 
 if (typeof module !== "undefined")
-    module.exports = { modifiers, scopes, axes, directions, regions, maxBindings, defaults, parse, validate, newBinding, match };
+    module.exports = { modifiers, scopes, axes, directions, regions, maxBindings, actionTypes, actionTemplate, defaults, parse, validate, newBinding, match };

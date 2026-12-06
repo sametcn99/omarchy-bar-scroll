@@ -28,7 +28,15 @@ Item {
     function open(payload) {
         opened = true;
         reload();
-        Qt.callLater(title.forceActiveFocus);
+        let requested = null;
+        try {
+            requested = JSON.parse(payload || "{}");
+        } catch (error) {
+            // A malformed IPC payload still opens the standard view.
+        }
+        if (requested && requested.view === "json")
+            advanced = true;
+        Qt.callLater(function() { (root.advanced ? json : title).forceActiveFocus(); });
     }
 
     function close() {
@@ -48,9 +56,9 @@ Item {
         revision = store.revision;
         draft = store.config || Bindings.defaults();
         selected = Math.max(0, Math.min(selected, draft.bindings.length - 1));
-        dirty = false;
         advanced = !!store.loadError && !!store.rawText;
         json.text = store.rawText || store.pretty(draft);
+        dirty = false;
         message = store.loadError;
         failed = !!message;
     }
@@ -86,12 +94,7 @@ Item {
     }
 
     function updateAction(type) {
-        let action = { type };
-        if (type === "volume" || type === "brightness")
-            action.step = binding.action.step || 5;
-        else if (type === "command")
-            action = { type, positive: ["true"], negative: ["true"] };
-        updateBinding({ gesture: binding.gesture, action });
+        updateBinding({ gesture: binding.gesture, action: Bindings.actionTemplate(type, binding.action) });
     }
 
     function addBinding() {
@@ -124,6 +127,20 @@ Item {
             message = error.message;
             failed = true;
         }
+    }
+
+    function copyJson() {
+        const start = json.selectionStart;
+        const end = json.selectionEnd;
+        json.selectAll();
+        json.copy();
+        json.select(start, end);
+    }
+
+    function pasteJson() {
+        json.forceActiveFocus();
+        json.selectAll();
+        json.paste();
     }
 
     function setDefaults() {
@@ -188,6 +205,12 @@ Item {
         id: overlay
         shown: root.opened
         WlrLayershell.namespace: "omarchy-bar-scroll-settings"
+
+        Shortcut {
+            sequences: [StandardKey.Save]
+            enabled: root.opened && root.dirty && !root.waitingForSave
+            onActivated: root.save()
+        }
 
         Rectangle {
             anchors.fill: parent
@@ -291,14 +314,28 @@ Item {
                     wrapMode: Text.Wrap
                 }
 
-                RowLayout {
+                Flow {
                     Layout.fillWidth: true
+                    spacing: Commons.Style.space(6)
                     enabled: !!root.store && root.store.ready && !root.waitingForSave
 
                     Ui.Button {
                         text: translations.t(root.advanced ? "form" : "advanced")
                         focusable: true
                         onClicked: root.selectEditor()
+                    }
+                    Ui.Button {
+                        visible: root.advanced
+                        text: translations.t("copyJson")
+                        focusable: true
+                        onClicked: root.copyJson()
+                    }
+                    Ui.Button {
+                        visible: root.advanced
+                        text: translations.t("pasteJson")
+                        focusable: true
+                        enabled: json.canPaste
+                        onClicked: root.pasteJson()
                     }
                     Ui.Button {
                         text: translations.t("reload")
@@ -310,7 +347,6 @@ Item {
                         focusable: true
                         onClicked: root.setDefaults()
                     }
-                    Item { Layout.fillWidth: true }
                     Ui.Button {
                         text: translations.t("save")
                         active: true

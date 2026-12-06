@@ -43,5 +43,14 @@
   "close": "Kapat",
   "loading": "Bar Scroll servisi bekleniyor…",
   "screenStatus": "%1 üzerinde etkin",
-  "screenUnavailable": "Bağlı uyumlu bir bar yüzeyi yok"
+  "screenUnavailable": "Bağlı uyumlu bir bar yüzeyi yok",
+  "microphone": "Mikrofon seviyesi",
+  "keyboard-light": "Klavye aydınlatması",
+  "window": "Pencereler arasında geç",
+  "media-seek": "Medyada ileri/geri sar",
+  "sequence": "Eylemleri sırayla çalıştır",
+  "sequenceJson": "Eylem listesini JSON’da düzenle.",
+  "seconds": "Adım (saniye)",
+  "copyJson": "JSON’u kopyala",
+  "pasteJson": "JSON’u yapıştır"
 }

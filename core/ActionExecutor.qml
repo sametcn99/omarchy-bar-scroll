@@ -8,6 +8,8 @@ Item {
     required property var runNative
     property var current: null
     property var pending: []
+    property var sequence: []
+    property bool interrupted: false
     property string lastError: ""
     property int completed: 0
     property bool timedOut: false
@@ -18,7 +20,7 @@ Item {
         const queue = pending.slice();
         const last = queue[queue.length - 1];
         if (last && last.index === index && last.monitor === monitor && last.direction === direction
-                && (action.type === "volume" || action.type === "brightness")) {
+                && ["volume", "brightness", "microphone", "media-seek"].includes(action.type)) {
             queue[queue.length - 1] = Object.assign({}, last, { steps: Math.min(8, last.steps + steps) });
         } else if (queue.length < limit) {
             queue.push(job);
@@ -29,10 +31,19 @@ Item {
     }
 
     function takeNext() {
-        if (current || pending.length === 0)
+        if (current)
             return;
-        current = pending[0];
-        pending = pending.slice(1);
+        if (!sequence.length) {
+            if (!pending.length)
+                return;
+            const job = pending[0];
+            pending = pending.slice(1);
+            const actions = job.action.type === "sequence" ? job.action.actions : [job.action];
+            sequence = actions.map(action => Object.assign({}, job, { action }));
+            interrupted = false;
+        }
+        current = sequence[0];
+        sequence = sequence.slice(1);
         timedOut = false;
         const command = Commands.commandFor(current.action, current.direction, current.steps, current.monitor);
         if (command) {
@@ -48,13 +59,19 @@ Item {
         deadline.stop();
         killDeadline.stop();
         lastError = error;
-        if (!error)
+        if (error)
+            sequence = [];
+        else if (sequence.length === 0 && !interrupted)
             completed++;
         cooldown.restart();
         current = null;
     }
 
     function discardPending() {
+        if (sequence.length > 0) {
+            interrupted = true;
+            sequence = [];
+        }
         pending = [];
     }
 

@@ -4,7 +4,7 @@ Assign actions to mouse-wheel gestures on the built-in Omarchy bar. The default 
 
 ## Install
 
-The current preview targets the built-in bar in **Omarchy 4.6.0** with Quickshell 0.3.2.
+Bar Scroll targets the built-in bar in **Omarchy 4.6.0** with Quickshell 0.3.2.
 
 ```sh
 omarchy plugin add https://github.com/sametcn99/omarchy-bar-scroll.git --enable
@@ -29,15 +29,17 @@ Use the same summon command in an optional Hyprland keybinding. The plugin has n
 
 ## Settings
 
-Use the panel to add, edit, and remove bindings. The settings file is `$XDG_CONFIG_HOME/omarchy/bar-scroll.json` (by default `~/.config/omarchy/bar-scroll.json`). Changes take effect after validation. A malformed update leaves the last valid settings active. If the first load is malformed, gestures wait for a valid file.
+Use the panel to add, edit, and remove bindings. The settings file is `~/.config/omarchy/bar-scroll.json`. Changes take effect after validation. A malformed update leaves the last valid settings active. If the first load is malformed, gestures wait for a valid file.
 
 Bindings match the selected axis and the exact set of modifiers. A screen-specific match outranks a region-specific match, which outranks a direction-specific match. The three regions divide the bar's long edge into thirds. Monitor names are the names shown by `hyprctl monitors`.
 
-The panel supports volume, screen brightness, workspace switching, MPRIS media track switching, and configured programs. Brightness and workspace actions target the screen where the gesture occurred. Desktop shortcuts that Hyprland consumes before delivery take precedence.
+The panel supports output volume, microphone level, screen and keyboard backlight, workspace and window switching, MPRIS track switching and seeking, configured programs, and sequences of actions. Brightness and workspace actions target the screen where the gesture occurred. Desktop shortcuts that Hyprland consumes before delivery take precedence.
 
 Configured programs require **Allow configured programs to run**. In **Edit JSON**, set each direction to an array with the executable followed by its arguments. For example, `"positive": ["playerctl", "next"]`. Arguments are passed directly to the program.
 
-Check the attachment and action status from the terminal:
+The [settings reference](docs/settings.md) covers the JSON fields, action parameters, and examples. **Edit JSON** can copy or paste configurations through the clipboard. **Save** or **Ctrl+S** applies a valid configuration.
+
+Check the attachment and action status from the terminal.
 
 ```sh
 omarchy-shell sametcn99.bar-scroll status
@@ -52,5 +54,7 @@ omarchy plugin validate .
 node --test tests/engine.test.js
 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software /usr/lib/qt6/bin/qmltestrunner -input tests
 ```
+
+The [Wayland smoke test](docs/testing.md) runs a nested Hyprland session and uses the stock Omarchy bar to exercise the plugin end to end.
 
 `adapter/` owns the built-in bar's visual scene integration. `core/` owns config validation, wheel normalization, and action scheduling. The panel and adapter share the plugin's own service. Recheck the native scene integration when adding support for another Omarchy release.

@@ -44,12 +44,14 @@ OmarchyUi.BarWidget {
         registeredScreen = "";
     }
 
-    function handle(event) {
-        const sample = Gestures.sample(event.angleDelta, event.pixelDelta, config.touchpad, config.reverseScroll);
+    function handle(event, smooth) {
+        const mask = event.modifiers;
+        // Qt Wayland transposes Alt+wheel before exposing it to QML.
+        const transpose = !!(mask & Qt.AltModifier);
+        const sample = Gestures.sample(event.angleDelta, event.pixelDelta, smooth, config.reverseScroll, transpose);
         if (!sample)
             return false;
 
-        const mask = event.modifiers;
         const keys = [];
         if (mask & Qt.ControlModifier) keys.push("ctrl");
         if (mask & Qt.ShiftModifier) keys.push("shift");

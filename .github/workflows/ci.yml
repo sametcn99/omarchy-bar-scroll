@@ -28,6 +28,15 @@ jobs:
             --output "$validator"
           printf '%s  %s\n' b6f6aba33a329a5ccd339050fbb2ce82272b791dd1f0d6a28c1837caa035b8c4 "$validator" | sha256sum --check
           bash "$validator" .
+      - name: Match release tag to manifest
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: jq -e --arg tag "$GITHUB_REF_NAME" '"v" + .version == $tag' manifest.json
+      - name: Parse smoke test scripts
+        shell: bash
+        run: |
+          set -e
+          for script in tests/smoke/*.sh; do bash -n "$script"; done
       - name: Test settings and gestures
         run: node --test tests/engine.test.js
       - name: Parse plugin QML

@@ -12,14 +12,19 @@ function dominant(point) {
         ? { axis: "vertical", delta: y } : { axis: "horizontal", delta: x };
 }
 
-function sample(angle, pixels, usePixels, reverse) {
-    const pixel = usePixels ? dominant(pixels) : null;
-    const primary = pixel || dominant(angle);
+function sample(angle, pixels, smooth, reverse, transpose = false) {
+    const degrees = transpose ? { x: angle.y, y: angle.x } : angle;
+    const distance = transpose ? { x: pixels.y, y: pixels.x } : pixels;
+    const mainAxis = dominant(degrees);
+    const pixelAxis = smooth ? dominant(distance) : null;
+    const primary = mainAxis || pixelAxis;
     if (!primary)
         return null;
-    const delta = reverse ? -primary.delta : primary.delta;
+    const pixelsOnAxis = pixelAxis ? (primary.axis === "vertical" ? distance.y : distance.x) : 0;
+    const value = pixelsOnAxis || primary.delta;
+    const delta = reverse ? -value : value;
     return { axis: primary.axis, direction: delta > 0 ? "positive" : "negative",
-        delta: Math.abs(delta), unit: pixel ? pixelUnit : angleUnit };
+        delta: Math.abs(delta), unit: pixelsOnAxis ? pixelUnit : angleUnit };
 }
 
 function collect(previous, sample, key, now) {

@@ -32,23 +32,14 @@ Controls.ScrollView {
             onChanged: function(value) { form.controller.setOption("scope", value); }
         }
 
-        Repeater {
-            model: ["touchpad", "reverseScroll", "allowCommands"]
-
-            Ui.Toggle {
-                required property string modelData
-                Layout.fillWidth: true
-                label: strings.t(modelData === "reverseScroll" ? "reverse"
-                    : modelData === "allowCommands" ? "commands" : modelData)
-                checked: form.controller.draft[modelData]
-                onClicked: form.controller.setOption(modelData, !checked)
-            }
-        }
-
-        RowLayout {
+        GridLayout {
+            id: bindingSelector
             Layout.fillWidth: true
+            columns: form.availableWidth >= Commons.Style.space(475) ? 3 : 2
+
             Ui.Dropdown {
                 Layout.fillWidth: true
+                Layout.columnSpan: bindingSelector.columns === 2 ? 2 : 1
                 label: strings.t("binding")
                 options: form.controller.draft.bindings.length ? form.controller.draft.bindings.map((rule, index) => ({
                     value: String(index), label: form.controller.gestureName(rule) })) : [strings.t("none")]
@@ -70,12 +61,11 @@ Controls.ScrollView {
             }
         }
 
-        RowLayout {
+        ColumnLayout {
             Layout.fillWidth: true
             visible: !!form.controller.binding
 
             Text {
-                Layout.fillWidth: true
                 text: strings.t("modifiers")
                 textFormat: Text.PlainText
                 color: Commons.Color.popups.text
@@ -83,23 +73,28 @@ Controls.ScrollView {
                 font.pixelSize: Commons.Style.font.body
             }
 
-            Repeater {
-                model: Bindings.modifiers
+            Flow {
+                Layout.fillWidth: true
+                spacing: Commons.Style.space(6)
 
-                Ui.Button {
-                    required property string modelData
-                    text: modelData.toUpperCase()
-                    selected: form.controller.binding ? form.controller.binding.gesture.modifiers.includes(modelData) : false
-                    focusable: true
-                    bordered: true
-                    onClicked: form.controller.toggleModifier(modelData)
+                Repeater {
+                    model: Bindings.modifiers
+
+                    Ui.Button {
+                        required property string modelData
+                        text: modelData.toUpperCase()
+                        selected: form.controller.binding ? form.controller.binding.gesture.modifiers.includes(modelData) : false
+                        focusable: true
+                        bordered: true
+                        onClicked: form.controller.toggleModifier(modelData)
+                    }
                 }
             }
         }
 
         GridLayout {
             Layout.fillWidth: true
-            columns: 2
+            columns: form.availableWidth >= Commons.Style.space(380) ? 2 : 1
             visible: !!form.controller.binding
 
             Repeater {
@@ -125,7 +120,7 @@ Controls.ScrollView {
             Ui.Dropdown {
                 Layout.fillWidth: true
                 label: strings.t("action")
-                options: form.controller.choices(["volume", "brightness", "workspace", "media", "command"])
+                options: form.controller.choices(Bindings.actionTypes)
                 value: form.controller.binding ? form.controller.binding.action.type : ""
                 onChanged: function(value) { form.controller.updateAction(value); }
             }
@@ -135,7 +130,7 @@ Controls.ScrollView {
                 visible: !!form.controller.binding && form.controller.binding.action.step !== undefined
 
                 Text {
-                    text: strings.t("step")
+                    text: strings.t(form.controller.binding && form.controller.binding.action.type === "media-seek" ? "seconds" : "step")
                     textFormat: Text.PlainText
                     color: Commons.Color.popups.text
                     font.family: Commons.Style.font.family
@@ -158,12 +153,25 @@ Controls.ScrollView {
 
         Text {
             Layout.fillWidth: true
-            visible: !!form.controller.binding && form.controller.binding.action.type === "command"
-            text: strings.t("useJson")
+            visible: !!form.controller.binding && ["command", "sequence"].includes(form.controller.binding.action.type)
+            text: strings.t(form.controller.binding && form.controller.binding.action.type === "sequence" ? "sequenceJson" : "useJson")
             textFormat: Text.PlainText
             color: Commons.Color.popups.text
             font.family: Commons.Style.font.family
             font.pixelSize: Commons.Style.font.caption
+        }
+
+        Repeater {
+            model: ["touchpad", "reverseScroll", "allowCommands"]
+
+            Ui.Toggle {
+                required property string modelData
+                Layout.fillWidth: true
+                label: strings.t(modelData === "reverseScroll" ? "reverse"
+                    : modelData === "allowCommands" ? "commands" : modelData)
+                checked: form.controller.draft[modelData]
+                onClicked: form.controller.setOption(modelData, !checked)
+            }
         }
     }
 }

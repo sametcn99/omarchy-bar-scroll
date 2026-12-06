@@ -1,7 +1,5 @@
 import QtQuick
-import Quickshell.Hyprland
 import Quickshell.Io
-import Quickshell.Services.Mpris
 import "core" as Core
 
 Item {
@@ -37,43 +35,14 @@ Item {
         executor.discardPending();
     }
 
-    function runNative(job) {
-        if (job.action.type === "workspace") {
-            const monitor = Hyprland.monitors.values.find(entry => entry.name === job.monitor);
-            const active = monitor && monitor.activeWorkspace ? monitor.activeWorkspace.id : -1;
-            if (active < 1 || !/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$/.test(job.monitor))
-                return "Bar monitor is unavailable";
-            const position = (active - 1) % 10 + 1;
-            const next = Math.max(1, Math.min(10, position + (job.direction === "positive" ? 1 : -1)));
-            if (next !== position)
-                Hyprland.dispatch("o.workspaces.focus(" + next + ", " + JSON.stringify(job.monitor) + ")");
-            return "";
-        }
-
-        if (job.action.type === "media") {
-            const positive = job.direction === "positive";
-            const playable = Mpris.players.values.filter(player => player.canControl
-                && (positive ? player.canGoNext : player.canGoPrevious));
-            const player = playable.find(entry => entry.isPlaying) || playable[0];
-            if (!player)
-                return "No compatible media player";
-            if (positive)
-                player.next();
-            else
-                player.previous();
-            return "";
-        }
-
-        return "Action unavailable";
-    }
-
     onConfigChanged: discardPending()
 
     Core.ConfigStore { id: configStore }
+    Core.NativeActions { id: nativeActions }
 
     Core.ActionExecutor {
         id: executor
-        runNative: root.runNative
+        runNative: nativeActions.run
     }
 
     IpcHandler {
@@ -84,6 +53,7 @@ Item {
                 enabled: root.config ? root.config.enabled : false,
                 screens: Object.keys(root.screens).sort(),
                 configError: configStore.loadError,
+                configRevision: configStore.revision,
                 actionError: executor.lastError,
                 completed: executor.completed
             });
