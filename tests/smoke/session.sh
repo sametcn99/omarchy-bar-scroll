@@ -141,14 +141,22 @@ printf 'PASS wheel and click delivery in the stock bar\n'
 omarchy-shell shell summon "$plugin" '{}'
 await window_shown
 omarchy-shell shell hide "$plugin"
-omarchy menu summon setup.plugin.bar-scroll-settings
-await window_shown
+menu_installer="$HOME/.config/omarchy/plugins/$plugin/scripts/install-menu.py"
+"$menu_installer"
+"$menu_installer"
+menu_config="$HOME/.config/omarchy/extensions/omarchy-menu.jsonc"
+test "$(grep -Fc '"setup.plugin.bar-scroll-settings"' "$menu_config")" -eq 1
+grep -Fq '// Keep this existing menu entry during installation.' "$menu_config"
+menu_shortcut_opens() {
+    omarchy menu summon setup.plugin.bar-scroll-settings >/dev/null && window_shown
+}
+await menu_shortcut_opens
 if [[ -n ${BAR_SCROLL_SCREENSHOT:-} ]]; then
     sleep 0.5
     grim "$BAR_SCROLL_TEST_DIR/settings.png"
 fi
 omarchy-shell shell hide "$plugin"
-printf 'PASS direct and native menu settings entry points\n'
+printf 'PASS direct IPC and the installed native menu shortcut\n'
 
 set_config fallback vertical
 point_fixture vertical

@@ -1,11 +1,12 @@
 # Testing
 
-GitHub Actions validates the manifest against the Omarchy 4.6.0 validator and runs the JavaScript, Qt wheel delivery, and headless Quickshell tests.
+GitHub Actions validates the manifest against the Omarchy 4.6.0 validator and runs the menu installer, JavaScript, Qt wheel delivery, and headless Quickshell tests.
 
 Run the same checks locally from the repository root.
 
 ```sh
 omarchy plugin validate .
+python3 tests/test_install_menu.py
 node --test tests/*.test.js
 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software /usr/lib/qt6/bin/qmltestrunner -input tests
 ```

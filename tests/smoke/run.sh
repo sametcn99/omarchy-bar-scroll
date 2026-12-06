@@ -21,7 +21,7 @@ config_root="$fixture_home/.config/omarchy"
 plugin="$config_root/plugins/sametcn99.bar-scroll"
 mkdir -m 700 "$sandbox/runtime"
 mkdir -p "$plugin" "$config_root/extensions" "$sandbox/bin"
-cp -r "$root"/{BarWidget.qml,Panel.qml,Service.qml,manifest.json,adapter,core,i18n,settings} "$plugin/"
+cp -r "$root"/{BarWidget.qml,Panel.qml,Service.qml,manifest.json,adapter,core,i18n,settings,scripts} "$plugin/"
 cp -r "$root/tests/smoke/fixture" "$config_root/plugins/test.bar-scroll-fixture"
 cp "$root"/tests/smoke/{session.sh,media.py,windows.qml} "$sandbox/"
 cp "$root/tests/smoke/actions.sh" "$sandbox/bin/omarchy"
@@ -38,10 +38,8 @@ jq '.bar.layout = {left: [{id: "test.bar-scroll-fixture"}, {id: "sametcn99.bar-s
 
 cat > "$config_root/extensions/omarchy-menu.jsonc" <<'MENU'
 {
-  "setup.plugin.bar-scroll-settings": {
-    "label": "Bar Scroll Settings",
-    "action": "omarchy-shell shell summon sametcn99.bar-scroll '{}'"
-  }
+  // Keep this existing menu entry during installation.
+  "smoke.existing": {"label": "Smoke test entry", "action": "true"},
 }
 MENU
 cat > "$sandbox/hyprland.lua" <<'HYPRLAND'

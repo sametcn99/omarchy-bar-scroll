@@ -8,24 +8,26 @@ Assign actions to mouse-wheel gestures on the built-in Omarchy bar. The default 
 
 Bar Scroll targets the built-in bar in **Omarchy 4.6.0** with Quickshell 0.3.2.
 
+Install the plugin and add **Bar Scroll Settings** under **Setup → Plugins** in one step.
+
 ```sh
-omarchy plugin add https://github.com/sametcn99/omarchy-bar-scroll.git --enable
+omarchy plugin add https://github.com/sametcn99/omarchy-bar-scroll.git --enable &&
+  ~/.config/omarchy/plugins/sametcn99.bar-scroll/scripts/install-menu.py
+```
+
+If the plugin is already installed, run the menu script on its own. For an older checkout, run `omarchy plugin update sametcn99.bar-scroll` first.
+
+```sh
+~/.config/omarchy/plugins/sametcn99.bar-scroll/scripts/install-menu.py
+```
+
+The script adds the shortcut to `~/.config/omarchy/extensions/omarchy-menu.jsonc`, keeps existing items and comments, and backs up the existing menu file. Running it again keeps the same shortcut. Open **Super + Space → Setup → Plugins → Bar Scroll Settings**, or call the panel directly.
+
+```sh
 omarchy-shell shell summon sametcn99.bar-scroll '{}'
 ```
 
 Choose a scroll area in the settings panel. **Empty bar space** reserves widget areas. **Entire bar, widgets first** handles wheel events that reach the bar without being accepted by a widget. **Entire bar, override widgets** tries your matching gesture first. The bar's normal mouse clicks and drags are still delivered.
-
-To open settings from **Setup → Plugins**, add this entry to the object in `~/.config/omarchy/extensions/omarchy-menu.jsonc`:
-
-```json
-{
-  "setup.plugin.bar-scroll-settings": {
-    "label": "Bar Scroll Settings",
-    "description": "Configure mouse-wheel gestures",
-    "action": "omarchy-shell shell summon sametcn99.bar-scroll '{}'"
-  }
-}
-```
 
 Use the same summon command in an optional Hyprland keybinding. The plugin has no default keybinding.
 
@@ -53,12 +55,13 @@ Check the attachment and action status from the terminal.
 omarchy-shell sametcn99.bar-scroll status
 ```
 
-Turn gestures off in the panel or remove the plugin with `omarchy plugin remove sametcn99.bar-scroll`. Remove the optional menu entry if you added it. The settings file stays available for reinstalling.
+Turn gestures off in the panel or remove the plugin with `omarchy plugin remove sametcn99.bar-scroll`. To clean up the shortcut, delete the `setup.plugin.bar-scroll-settings` entry from the Omarchy menu file. The settings file stays available for reinstalling.
 
 ## Development
 
 ```sh
 omarchy plugin validate .
+python3 tests/test_install_menu.py
 node --test tests/*.test.js
 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software /usr/lib/qt6/bin/qmltestrunner -input tests
 ```
