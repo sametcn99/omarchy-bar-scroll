@@ -25,12 +25,17 @@ Item {
     property bool waitingForSave: false
     property var pendingShortcutSave: null
     property string shortcutWarning: ""
+    property Item shortcutReturnFocus: null
+    property Item openChoice: null
     readonly property bool confirmingShortcutSave: shortcutWarning !== ""
     property int revision: -1
     property var draft: Bindings.defaults()
     property int editingIndex: -1
     property var editingBinding: null
     property bool removingGesture: false
+    property bool discardingJson: false
+    property bool dirtyBeforeJson: false
+    readonly property bool confirming: removingGesture || discardingJson || confirmingShortcutSave
     property string message: ""
     property bool failed: false
 
@@ -38,6 +43,8 @@ Item {
         opened = true;
         clearGestureEditor();
         clearShortcutCheck();
+        discardingJson = false;
+        dirtyBeforeJson = false;
         let requested = null;
         try {
             requested = JSON.parse(payload || "{}");
@@ -53,17 +60,52 @@ Item {
         showPage(requested && requested.view === "json" ? "json" : page);
     }
 
-    function showPage(next) {
+    function showPage(next, target = null, gestureIndex = -1) {
         page = next;
-        Qt.callLater(function() { (root.inJson ? json : title).forceActiveFocus(); });
+        Qt.callLater(function() {
+            if (!root.opened || root.page !== next || root.confirming)
+                return;
+            if (target && target.visible && target.enabled)
+                target.forceActiveFocus(Qt.TabFocusReason);
+            else if (root.inEditor)
+                bindingForm.focusFirst();
+            else if (root.inJson)
+                json.forceActiveFocus(Qt.TabFocusReason);
+            else if (!gestureList.focusGesture(gestureIndex))
+                backButton.forceActiveFocus(Qt.TabFocusReason);
+        });
+    }
+
+    function choicePopupChanged(choice) {
+        if (choice.popupOpen)
+            openChoice = choice;
+        else if (openChoice === choice)
+            openChoice = null;
+    }
+
+    function focusConfirmation() {
+        Qt.callLater(function() {
+            if (root.confirming)
+                cancelPrompt.forceActiveFocus(Qt.TabFocusReason);
+        });
     }
 
     function goBack() {
         if (waitingForSave)
             return;
+        if (openChoice) {
+            openChoice.closePopup();
+            return;
+        }
         if (pendingShortcutSave) {
+            const target = shortcutReturnFocus;
             clearShortcutCheck();
-            showPage(page);
+            showPage(page, target);
+            return;
+        }
+        if (discardingJson) {
+            discardingJson = false;
+            showPage("json");
             return;
         }
         if (inEditor) {
@@ -71,11 +113,12 @@ Item {
                 removingGesture = false;
                 message = "";
                 failed = false;
-                title.forceActiveFocus();
+                showPage("editor", removeButton);
                 return;
             }
+            const index = editingIndex;
             clearGestureEditor();
-            showPage("gestures");
+            showPage("gestures", null, index);
             if (!dirty && store && revision !== store.revision)
                 reload();
             else {
@@ -96,7 +139,10 @@ Item {
     }
 
     function close() {
+        if (openChoice)
+            openChoice.closePopup();
         clearShortcutCheck();
+        discardingJson = false;
         opened = false;
     }
 
@@ -116,6 +162,7 @@ Item {
             showPage("json");
         json.text = store.rawText || store.pretty(draft);
         dirty = false;
+        dirtyBeforeJson = false;
         message = store.loadError;
         failed = !!message;
     }
@@ -164,6 +211,7 @@ Item {
     }
 
     function openJson() {
+        dirtyBeforeJson = dirty;
         json.text = store.pretty(draft);
         message = "";
         failed = false;
@@ -175,10 +223,26 @@ Item {
             const value = Bindings.parse(json.text);
             if (dirty)
                 replace(value);
-            showPage("gestures");
+            showPage("gestures", editJsonButton);
         } catch (error) {
             message = error.message;
             failed = true;
+            discardingJson = true;
+            focusConfirmation();
+        }
+    }
+
+    function confirmPrompt() {
+        if (confirmingShortcutSave)
+            saveAfterShortcutCheck();
+        else if (removingGesture)
+            save();
+        else if (discardingJson) {
+            discardingJson = false;
+            dirty = dirtyBeforeJson;
+            message = store ? store.loadError : "";
+            failed = !!message;
+            showPage("gestures", editJsonButton);
         }
     }
 
@@ -197,13 +261,21 @@ Item {
     }
 
     function setDefaults() {
-        replace(Bindings.defaults());
-        if (inJson)
-            json.text = store.pretty(draft);
+        const defaults = Bindings.defaults();
+        if (inJson) {
+            json.text = store.pretty(defaults);
+            dirty = true;
+            message = "";
+            failed = false;
+            json.forceActiveFocus(Qt.TabFocusReason);
+        } else {
+            replace(defaults);
+        }
     }
 
     function save() {
-        if (inShortcuts || !store || !store.ready || waitingForSave || pendingShortcutSave || shortcutCheck.running)
+        if (inShortcuts || discardingJson || openChoice || !store || !store.ready
+                || waitingForSave || pendingShortcutSave || shortcutCheck.running)
             return;
         let text;
         if (inEditor) {
@@ -238,6 +310,7 @@ Item {
             return;
         }
 
+        shortcutReturnFocus = card.Window.window?.activeFocusItem || null;
         pendingShortcutSave = { text, revision, gestures, reverseScroll: candidate.reverseScroll };
         shortcutCheck.running = true;
     }
@@ -248,19 +321,23 @@ Item {
             waitingForSave = false;
             message = store ? store.saveError : translations.t("loading");
             failed = true;
+            if (confirming)
+                focusConfirmation();
         }
     }
 
     function clearShortcutCheck() {
         pendingShortcutSave = null;
         shortcutWarning = "";
+        shortcutReturnFocus = null;
     }
 
     function saveAfterShortcutCheck() {
         const save = pendingShortcutSave;
+        const target = shortcutReturnFocus;
         clearShortcutCheck();
         if (save) {
-            showPage(page);
+            showPage(page, target);
             writeSettings(save.text, save.revision);
         }
     }
@@ -286,10 +363,7 @@ Item {
             const matches = new Set(conflicts.map(shortcutName));
             shortcutWarning = translations.t("shortcutConflictDetail") + "\n\n• " + [...matches].join("\n• ");
         }
-        Qt.callLater(function() {
-            if (root.confirmingShortcutSave)
-                cancelShortcutSave.forceActiveFocus();
-        });
+        focusConfirmation();
     }
 
     function shortcutName(binding) {
@@ -354,10 +428,16 @@ Item {
             if (root.store.saveError) {
                 root.message = root.store.saveError;
                 root.failed = true;
+                if (root.confirming)
+                    root.focusConfirmation();
             } else {
                 const previousDraft = root.inEditor && root.dirty ? root.draft : null;
+                const savedIndex = root.inEditor
+                    ? (root.editingIndex < 0 ? root.store.config.bindings.length - 1 : root.editingIndex)
+                    : -1;
+                const target = root.inJson ? editJsonButton : null;
                 root.clearGestureEditor();
-                root.showPage("gestures");
+                root.showPage("gestures", target, savedIndex);
                 root.reload();
                 if (previousDraft) {
                     // A gesture save does not apply pending general options.
@@ -378,7 +458,7 @@ Item {
         Shortcut {
             sequences: [StandardKey.Save]
             enabled: root.opened && !root.inShortcuts && (root.inEditor || root.dirty)
-                && !root.waitingForSave && !root.pendingShortcutSave
+                && !root.waitingForSave && !root.pendingShortcutSave && !root.confirming && !root.openChoice
             onActivated: root.save()
         }
 
@@ -396,6 +476,8 @@ Item {
             color: Commons.Color.popups.background
             radius: Commons.Style.cornerRadius
             borderSpec: Commons.Border.localOrSurfaceSpec("popups", "border", Commons.Color.popups.border, Commons.Style.normalBorderWidth)
+            LayoutMirroring.enabled: Commons.I18n.rightToLeft
+            LayoutMirroring.childrenInherit: true
 
             // Own the hit area inside the card so the scrim only dismisses outside it.
             MouseArea { anchors.fill: parent; onClicked: function(mouse) { mouse.accepted = true; } }
@@ -410,9 +492,10 @@ Item {
                     Layout.fillWidth: true
 
                     Text {
-                        id: title
                         Layout.fillWidth: true
                         text: translations.t(root.confirmingShortcutSave ? "shortcutReview"
+                            : root.discardingJson ? "discardJsonTitle"
+                            : root.removingGesture ? "remove"
                             : root.inEditor ? (root.editingIndex < 0 ? "add" : "edit")
                             : root.inJson ? "jsonEditor" : root.inShortcuts ? "shortcutTitle" : "title")
                         textFormat: Text.PlainText
@@ -420,12 +503,13 @@ Item {
                         font.family: Commons.Style.font.family
                         font.pixelSize: Commons.Style.font.title
                         font.bold: true
-                        Keys.onEscapePressed: root.goBack()
+                        Accessible.role: Accessible.Heading
                     }
 
-                    Ui.Button {
+                    Settings.Button {
+                        id: backButton
+                        visible: !root.confirming
                         text: translations.t(root.page === "gestures" || root.inShortcuts ? "close" : "back")
-                        focusable: true
                         enabled: !root.waitingForSave
                         onClicked: root.goBack()
                     }
@@ -433,7 +517,7 @@ Item {
 
                 Text {
                     Layout.fillWidth: true
-                    visible: !root.confirmingShortcutSave
+                    visible: !root.confirming
                     textFormat: Text.PlainText
                     color: Commons.Color.popups.text
                     font.family: Commons.Style.font.family
@@ -448,9 +532,10 @@ Item {
                 }
 
                 Settings.GestureList {
+                    id: gestureList
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    visible: (root.page === "gestures" || root.inShortcuts) && !root.confirmingShortcutSave
+                    visible: (root.page === "gestures" || root.inShortcuts) && !root.confirming
                         && !!root.store && root.store.ready
                     enabled: !root.waitingForSave
                     controller: root
@@ -461,35 +546,26 @@ Item {
                 }
 
                 Settings.BindingForm {
+                    id: bindingForm
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    visible: root.inEditor && !root.removingGesture && !root.confirmingShortcutSave
+                    visible: root.inEditor && !root.confirming
                     enabled: !root.waitingForSave && !root.pendingShortcutSave
                     controller: root
                     strings: translations
                 }
 
-                Text {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    visible: root.inEditor && root.removingGesture
-                    text: translations.t("removePrompt").arg(root.editingBinding ? root.gestureName(root.editingBinding) : "")
-                    textFormat: Text.PlainText
-                    color: Commons.Color.popups.text
-                    font.family: Commons.Style.font.family
-                    font.pixelSize: Commons.Style.font.body
-                    wrapMode: Text.Wrap
-                }
-
                 Controls.ScrollView {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    visible: root.inJson && !root.confirmingShortcutSave
+                    visible: root.inJson && !root.confirming
                     enabled: !root.waitingForSave && !root.pendingShortcutSave
                     clip: true
 
                     Controls.TextArea {
                         id: json
+                        activeFocusOnTab: true
+                        Accessible.name: translations.t("jsonEditor")
                         textFormat: TextEdit.PlainText
                         color: Commons.Color.popups.text
                         selectionColor: Commons.Color.accent
@@ -497,9 +573,20 @@ Item {
                         font.pixelSize: Commons.Style.font.body
                         wrapMode: TextEdit.Wrap
                         selectByMouse: true
+                        Keys.onPressed: function(event) {
+                            if (event.key !== Qt.Key_Tab && event.key !== Qt.Key_Backtab)
+                                return;
+                            const forward = event.key === Qt.Key_Tab && !(event.modifiers & Qt.ShiftModifier);
+                            const next = nextItemInFocusChain(forward);
+                            if (next && next !== json)
+                                next.forceActiveFocus(forward ? Qt.TabFocusReason : Qt.BacktabFocusReason);
+                            event.accepted = true;
+                        }
                         onTextChanged: if (activeFocus) root.dirty = true
                         background: Rectangle {
                             color: Commons.Color.background
+                            border.color: Commons.Color.accent
+                            border.width: json.activeFocus ? 1 : 0
                             radius: Commons.Style.cornerRadius
                         }
                     }
@@ -507,7 +594,7 @@ Item {
 
                 Text {
                     Layout.fillWidth: true
-                    visible: text !== "" && !root.confirmingShortcutSave
+                    visible: text !== "" && !root.confirming
                     text: root.inShortcuts ? (root.store ? root.store.loadError : "")
                         : root.pendingShortcutSave ? translations.t("shortcutChecking")
                         : root.message || (root.page === "gestures" && root.service ? root.service.actionError : "")
@@ -523,78 +610,76 @@ Item {
                 Flow {
                     Layout.fillWidth: true
                     spacing: Commons.Style.space(6)
-                    visible: !root.inShortcuts && !root.confirmingShortcutSave
+                    visible: !root.inShortcuts && !root.confirming
                     enabled: !!root.store && root.store.ready && !root.waitingForSave && !root.pendingShortcutSave
 
-                    Ui.Button {
+                    Settings.Button {
+                        id: editJsonButton
                         visible: root.page === "gestures"
                         text: translations.t("advanced")
-                        focusable: true
                         onClicked: root.openJson()
                     }
-                    Ui.Button {
+                    Settings.Button {
                         visible: root.inJson
                         text: translations.t("copyJson")
-                        focusable: true
                         onClicked: root.copyJson()
                     }
-                    Ui.Button {
+                    Settings.Button {
                         visible: root.inJson
                         text: translations.t("pasteJson")
-                        focusable: true
                         enabled: json.canPaste
                         onClicked: root.pasteJson()
                     }
-                    Ui.Button {
+                    Settings.Button {
                         visible: !root.inEditor
                         text: translations.t("reload")
-                        focusable: true
                         onClicked: root.reload()
                     }
-                    Ui.Button {
+                    Settings.Button {
                         visible: !root.inEditor
                         text: translations.t("defaults")
-                        focusable: true
                         onClicked: root.setDefaults()
                     }
-                    Ui.Button {
+                    Settings.Button {
                         visible: root.inEditor
                         text: translations.t("cancel")
-                        focusable: true
                         onClicked: root.goBack()
                     }
-                    Ui.Button {
-                        visible: root.inEditor && root.editingIndex >= 0 && !root.removingGesture
+                    Settings.Button {
+                        id: removeButton
+                        visible: root.inEditor && root.editingIndex >= 0
                         text: translations.t("remove")
-                        focusable: true
                         onClicked: {
                             root.removingGesture = true;
                             root.message = "";
                             root.failed = false;
-                            title.forceActiveFocus();
+                            root.focusConfirmation();
                         }
                     }
-                    Ui.Button {
-                        text: translations.t(root.inEditor
-                            ? (root.removingGesture ? "remove" : "saveGesture")
-                            : "save")
+                    Settings.Button {
+                        text: translations.t(root.inEditor ? "saveGesture" : "save")
                         active: true
-                        focusable: true
                         enabled: root.inEditor || root.dirty
                         onClicked: root.save()
                     }
                 }
 
-                Controls.ScrollView {
+                Settings.FocusScrollView {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    visible: root.confirmingShortcutSave
-                    contentWidth: availableWidth
-                    clip: true
+                    visible: root.confirming
+                    keyboardScrollable: true
+                    Accessible.name: promptText.text
 
                     Text {
+                        id: promptText
                         width: parent.width
-                        text: root.shortcutWarning
+                        text: root.confirmingShortcutSave ? root.shortcutWarning
+                            : root.discardingJson ? translations.t("discardJsonPrompt") + "\n\n" + root.message
+                            : root.removingGesture && root.editingBinding
+                                ? translations.t("removePrompt").arg(root.gestureName(root.editingBinding))
+                                    + (root.failed ? "\n\n" + root.message : "")
+                                : ""
                         textFormat: Text.PlainText
                         color: Commons.Color.popups.text
                         font.family: Commons.Style.font.family
@@ -606,18 +691,19 @@ Item {
                 Flow {
                     Layout.fillWidth: true
                     spacing: Commons.Style.space(6)
-                    visible: root.confirmingShortcutSave
+                    visible: root.confirming
+                    enabled: !root.waitingForSave
 
-                    Ui.Button {
-                        id: cancelShortcutSave
-                        text: translations.t("cancel")
-                        focusable: true
+                    Settings.Button {
+                        id: cancelPrompt
+                        text: translations.t(root.discardingJson ? "keepEditing" : "cancel")
+                        Accessible.description: promptText.text
                         onClicked: root.goBack()
                     }
-                    Ui.Button {
-                        text: translations.t("shortcutSaveAnyway")
-                        focusable: true
-                        onClicked: root.saveAfterShortcutCheck()
+                    Settings.Button {
+                        text: translations.t(root.confirmingShortcutSave ? "shortcutSaveAnyway"
+                            : root.discardingJson ? "discardJson" : "remove")
+                        onClicked: root.confirmPrompt()
                     }
                 }
             }

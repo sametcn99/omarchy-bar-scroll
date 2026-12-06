@@ -38,6 +38,9 @@ await() {
         fixture >&2 || true
         ipc shell listShellConfig | jq -c '.bar.position' >&2 || true
     fi
+    if declare -f keyboard >/dev/null; then
+        keyboard >&2 || true
+    fi
     hyprctl -j cursorpos >&2 || true
     hyprctl -j layers | jq -c '[.. | objects | select(.namespace? == "omarchy-bar")]' >&2 || true
     hyprctl -j monitors | jq -c '[.[] | {name, width, height, activeWorkspace}]' >&2 || true
@@ -65,6 +68,9 @@ start_shell
 ipc() { quickshell ipc -p "$OMARCHY_PATH/shell" call "$@"; }
 status() { ipc "$plugin" status; }
 fixture() { ipc test.bar-scroll-fixture status; }
+keyboard() { ipc test.bar-scroll-keyboard status; }
+focused() { keyboard | jq -e --arg name "$1" '.focus == $name and .focusInView' >/dev/null; }
+choice_open() { keyboard | jq -e '.choiceOpen' >/dev/null; }
 window_shown() {
     hyprctl -j layers | jq -e '.. | objects | select(.namespace? == "omarchy-bar-scroll-settings")' >/dev/null
 }
@@ -217,50 +223,149 @@ printf 'PASS the settings panel persists a live change\n'
 
 omarchy-shell shell summon "$plugin" '{}'
 await window_shown
-sleep 0.35
-wtype -k Tab -k Tab -k Return -s 120 -k Escape
-window_shown
+await focused 'Add gesture'
+wtype -M shift -k Tab -m shift
+await focused 'Close'
+wtype -k Tab -k Return
+await focused 'CTRL'
+wtype -k Escape
+await focused 'Add gesture'
 jq -e '.bindings | length == 1' "$config" >/dev/null
 
-wtype -k Tab -k Tab -k Return -s 120 -M ctrl -k s -m ctrl
+wtype -k Return
+await focused 'CTRL'
+wtype -k Tab -k Tab -k Tab -k Tab
+await focused 'Axis'
+wtype -k Return
+await choice_open
+wtype -k End -k Escape
+await focused 'Axis'
+keyboard | jq -e '.page == "editor" and (.choiceOpen | not) and .editorGesture.axis == "vertical"' >/dev/null
+wtype -k space
+await choice_open
+wtype -k Down -k Return
+await focused 'Axis'
+keyboard | jq -e '.editorGesture.axis == "horizontal"' >/dev/null
+wtype -k space
+await choice_open
+wtype -M shift -k Tab -m shift
+await focused 'SUPER'
+keyboard | jq -e '(.choiceOpen | not) and .editorGesture.axis == "horizontal"' >/dev/null
+wtype -k Tab
+await focused 'Axis'
+wtype -k Home -k space
+await choice_open
+wtype -k Tab
+await focused 'Direction'
+keyboard | jq -e '(.choiceOpen | not) and .editorGesture.axis == "vertical"' >/dev/null
+wtype -k Down
+keyboard | jq -e '.editorGesture.direction == "positive"' >/dev/null
+wtype -k Home -k Tab
+await focused 'Bar region'
+wtype -k End
+keyboard | jq -e '.editorGesture.region == "right"' >/dev/null
+wtype -k Home -k Tab
+await focused 'Screen connector'
+wtype -k End
+keyboard | jq -e '.editorGesture.monitor != "any"' >/dev/null
+wtype -k Home -k Tab
+await focused 'Action'
+wtype -k End -k Tab
+await focused 'Cancel'
+wtype -M shift -k Tab -m shift -k Home -k Tab
+await focused 'Step (%)'
+wtype 7
+keyboard | jq -e '.editorAction.step == 7' >/dev/null
+printf 'PASS keyboard navigation reaches and edits every field in both directions\n'
+
+wtype -M ctrl -k s -m ctrl
+await focused 'Cancel'
+keyboard | jq -e '.confirming and (.warning | contains("Fixture scroll conflict"))' >/dev/null
 sleep 0.4
 jq -e '.bindings | length == 1' "$config" >/dev/null
 if [[ -n ${BAR_SCROLL_SCREENSHOT:-} ]]; then
     grim "$BAR_SCROLL_TEST_DIR/conflict.png"
 fi
-wtype -k Escape -s 120 -M ctrl -k s -m ctrl -s 400 -k Tab -k Return
-gesture_added() { jq -e '.bindings | length == 2 and .[1].gesture.modifiers == ["ctrl"]' "$config" >/dev/null; }
+wtype -k Return
+await focused 'Step (%)'
+wtype -M ctrl -k s -m ctrl
+await focused 'Cancel'
+wtype -k Tab
+await focused 'Save anyway'
+wtype -k Return
+gesture_added() {
+    jq -e '.bindings | length == 2 and .[1].gesture.modifiers == ["ctrl"] and .[1].action.step == 7' "$config" >/dev/null
+}
 await gesture_added
+await focused 'CTRL + Vertical · Output volume'
 printf 'PASS a matching Hyprland shortcut requires confirmation before saving\n'
 
-# Save returned focus to the overview title. The first gesture sits after Close and Add.
-wtype -k Tab -k Tab -k Tab -k Return -s 120 -k Tab -k Tab -k Tab -k space -M ctrl -k s -m ctrl
+wtype -M shift -k Tab -m shift -k Return
+await focused 'CTRL'
+wtype -k Tab -k space -M ctrl -k s -m ctrl
 gesture_edited() {
     jq -e '.bindings | length == 2 and .[0].gesture.modifiers == ["shift"]
         and .[0].action.step == 9 and .[1].gesture.modifiers == ["ctrl"]' "$config" >/dev/null
 }
 await gesture_edited
+await focused 'SHIFT + Vertical · Output volume'
 
-wtype -k Tab -k Tab -k Tab -k Tab -k Return -s 120 -M shift -k Tab -k Tab -m shift -k Return -s 120 -k Escape
+wtype -k Tab -k Return
+await focused 'CTRL'
+wtype -M shift -k Tab -k Tab -k Tab -m shift
+await focused 'Remove gesture'
+wtype -k Return
+await focused 'Cancel'
+wtype -M ctrl -k s -m ctrl
 gesture_edited
-wtype -M shift -k Tab -k Tab -m shift -k Return -s 120 -M ctrl -k s -m ctrl
+wtype -k Escape
+await focused 'Remove gesture'
+gesture_edited
+wtype -k Return
+await focused 'Cancel'
+wtype -k Tab
+await focused 'Remove gesture'
+wtype -k Return
 gesture_removed() {
     jq -e '.bindings | length == 1 and .[0].gesture.modifiers == ["shift"]' "$config" >/dev/null
 }
 await gesture_removed
+await focused 'SHIFT + Vertical · Output volume'
 omarchy-shell shell hide "$plugin"
 printf 'PASS separate gesture screens add, edit, cancel, and remove gestures\n'
 
 omarchy-shell shell summon "$plugin" '{"view":"json"}'
 await window_shown
-sleep 0.25
+await focused 'JSON editor'
+wtype -M shift -k Tab -m shift
+await focused 'Back'
+wtype -k Tab -k Tab
+await focused 'Copy JSON'
+wtype -M shift -k Tab -m shift -M ctrl -k a -m ctrl "{" -k Escape
+await focused 'Keep editing'
+wtype -k Return
+await focused 'JSON editor'
+wtype -k Escape
+await focused 'Keep editing'
+wtype -k Tab
+await focused 'Discard JSON edits'
+wtype -k Return
+await focused 'Edit JSON'
+gesture_removed
+wtype -k Return
+await focused 'JSON editor'
 updated=$(jq -c '.bindings[0].gesture.modifiers = ["ctrl"]' "$config")
 wtype -M ctrl -k a -m ctrl "$updated" -M ctrl -k s -m ctrl
 sleep 0.4
 gesture_removed
-wtype -k Escape -s 120 -M ctrl -k s -m ctrl -s 400 -k Tab -k Return
+wtype -k Escape
+await focused 'JSON editor'
+wtype -M ctrl -k s -m ctrl
+await focused 'Cancel'
+wtype -k Tab -k Return
 json_gesture_saved() { jq -e '.bindings[0].gesture.modifiers == ["ctrl"]' "$config" >/dev/null; }
 await json_gesture_saved
+await focused 'Edit JSON'
 omarchy-shell shell hide "$plugin"
 printf 'PASS saving changed gestures from the JSON editor checks for conflicts\n'
 
@@ -276,6 +381,51 @@ if [[ -n ${BAR_SCROLL_SCREENSHOT:-} ]]; then
     grim "$BAR_SCROLL_TEST_DIR/shortcuts-after.png"
 fi
 omarchy-shell shell hide "$plugin"
+
+saved_config=$(cat "$config")
+jq '.bindings = [.bindings[0] as $rule | range(32) as $index
+    | $rule | .gesture.monitor = "TEST-\($index)"]' "$config" > "$config.tmp"
+write_config
+omarchy-shell shell summon "$plugin" '{}'
+await focused 'SHIFT + Vertical · Output volume'
+tab_keys=()
+for index in {1..31}; do tab_keys+=(-k Tab); done
+wtype "${tab_keys[@]}"
+last_gesture_focused() {
+    keyboard | jq -e '.description == "TEST-31" and .scrolled and .focusInView' >/dev/null
+}
+await last_gesture_focused
+wtype -k Tab
+await focused 'Enable gestures'
+wtype -k space
+keyboard | jq -e '.draftEnabled | not' >/dev/null
+wtype -k Return -k Tab
+await focused 'Scroll area'
+wtype -k Return
+await choice_open
+wtype -k End -k Return
+await focused 'Scroll area'
+keyboard | jq -e '.draftEnabled and .draftScope == "override"' >/dev/null
+wtype -k Tab
+await focused 'Enable touchpad gestures'
+wtype -k Tab
+await focused 'Reverse scroll directions'
+wtype -k Tab
+await focused 'Allow configured programs to run'
+wtype -k Tab
+await focused 'Edit JSON'
+wtype -k Escape
+await learn_shortcut_opens
+await focused 'Gestures'
+wtype -k End
+shortcuts_scrolled() { keyboard | jq -e '.page == "shortcuts" and .scrolled' >/dev/null; }
+await shortcuts_scrolled
+wtype -k Home
+keyboard | jq -e '.scrolled | not' >/dev/null
+omarchy-shell shell hide "$plugin"
+printf '%s\n' "$saved_config" > "$config.tmp"
+write_config
+printf 'PASS keyboard focus scrolls long lists and reaches the general settings\n'
 
 workspace_number() { hyprctl -j activeworkspace | jq -r '.id'; }
 initial_workspace=$(workspace_number)

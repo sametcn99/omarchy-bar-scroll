@@ -1,19 +1,33 @@
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls as Controls
 import qs.Commons as Commons
 import qs.Ui as Ui
 import "../core/Bindings.js" as Bindings
 
-Controls.ScrollView {
+FocusScrollView {
     id: list
 
     required property var controller
     required property var strings
     required property var bindings
     property bool readOnly: false
-    contentWidth: availableWidth
-    clip: true
+    keyboardScrollable: readOnly
+    Accessible.name: strings.t("gestures")
+
+    function focusGesture(index) {
+        if (!visible)
+            return false;
+        if (readOnly) {
+            forceActiveFocus(Qt.TabFocusReason);
+            return true;
+        }
+        const entry = rows.itemAt(Math.min(index < 0 && !addButton.enabled ? 0 : index, rows.count - 1));
+        const target = entry ? entry.editButton : addButton;
+        if (!target.enabled)
+            return false;
+        target.forceActiveFocus(Qt.TabFocusReason);
+        return true;
+    }
 
     ColumnLayout {
         width: list.availableWidth
@@ -33,9 +47,9 @@ Controls.ScrollView {
                 font.bold: true
             }
 
-            Ui.Button {
+            Button {
+                id: addButton
                 text: list.strings.t("add")
-                focusable: true
                 active: true
                 enabled: list.bindings.length < Bindings.maxBindings
                 onClicked: list.controller.openGesture(-1)
@@ -53,25 +67,29 @@ Controls.ScrollView {
         }
 
         Repeater {
+            id: rows
             model: list.bindings
 
             ColumnLayout {
                 id: entry
                 required property int index
                 required property var modelData
+                readonly property alias editButton: editGesture
                 readonly property string details: list.controller.gestureDetails(modelData)
 
                 Layout.fillWidth: true
                 spacing: Commons.Style.space(4)
 
-                Ui.Button {
+                Button {
+                    id: editGesture
+                    readonly property Item focusBounds: entry
                     Layout.fillWidth: true
                     visible: !list.readOnly
                     text: list.controller.gestureName(entry.modelData)
                     tooltipText: list.strings.t("edit")
                     leftAlign: true
                     bordered: true
-                    focusable: true
+                    Accessible.description: entry.details
                     onClicked: list.controller.openGesture(entry.index)
                 }
 
@@ -113,20 +131,28 @@ Controls.ScrollView {
         }
 
         Ui.Toggle {
+            id: enabledToggle
             Layout.fillWidth: true
             visible: !list.readOnly
             label: list.strings.t("enabled")
             checked: list.controller.draft.enabled
+            Accessible.role: Accessible.CheckBox
+            Accessible.name: label
+            Accessible.checkable: true
+            Accessible.checked: checked
+            Accessible.onToggleAction: enabledToggle.clicked()
             onClicked: list.controller.setOption("enabled", !checked)
         }
 
-        Ui.Dropdown {
+        Choice {
+            id: scopeChoice
             Layout.fillWidth: true
             visible: !list.readOnly
             label: list.strings.t("scope")
             options: list.controller.choices(Bindings.scopes)
             value: list.controller.draft.scope
             onChanged: function(value) { list.controller.setOption("scope", value); }
+            onPopupOpenChanged: list.controller.choicePopupChanged(scopeChoice)
         }
 
         Repeater {
@@ -137,11 +163,17 @@ Controls.ScrollView {
             ]
 
             Ui.Toggle {
+                id: toggle
                 required property var modelData
                 Layout.fillWidth: true
                 visible: !list.readOnly
                 label: list.strings.t(modelData.label)
                 checked: list.controller.draft[modelData.field]
+                Accessible.role: Accessible.CheckBox
+                Accessible.name: label
+                Accessible.checkable: true
+                Accessible.checked: checked
+                Accessible.onToggleAction: toggle.clicked()
                 onClicked: list.controller.setOption(modelData.field, !checked)
             }
         }

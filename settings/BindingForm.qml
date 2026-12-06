@@ -1,17 +1,18 @@
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls as Controls
 import qs.Commons as Commons
 import qs.Ui as Ui
 import "../core/Bindings.js" as Bindings
 
-Controls.ScrollView {
+FocusScrollView {
     id: form
 
     required property var controller
     required property var strings
-    contentWidth: availableWidth
-    clip: true
+
+    function focusFirst() {
+        modifierButtons.itemAt(0)?.forceActiveFocus(Qt.TabFocusReason);
+    }
 
     ColumnLayout {
         width: form.availableWidth
@@ -34,14 +35,18 @@ Controls.ScrollView {
                 spacing: Commons.Style.space(6)
 
                 Repeater {
+                    id: modifierButtons
                     model: Bindings.modifiers
 
-                    Ui.Button {
+                    Button {
                         required property string modelData
                         text: modelData.toUpperCase()
                         selected: form.controller.editingBinding ? form.controller.editingBinding.gesture.modifiers.includes(modelData) : false
-                        focusable: true
                         bordered: true
+                        Accessible.role: Accessible.CheckBox
+                        Accessible.checkable: true
+                        Accessible.checked: selected
+                        Accessible.onToggleAction: form.controller.toggleModifier(modelData)
                         onClicked: form.controller.toggleModifier(modelData)
                     }
                 }
@@ -62,23 +67,28 @@ Controls.ScrollView {
                         .concat(form.controller.service ? Object.keys(form.controller.service.screens).sort() : []))) }
                 ]
 
-                Ui.Dropdown {
+                Choice {
+                    id: choice
                     required property var modelData
                     Layout.fillWidth: true
+                    Layout.minimumWidth: 0
                     label: strings.t(modelData.label)
                     options: modelData.options.map(value => ({
                         value, label: modelData.field === "monitor" && value !== "any" ? value : strings.t(value) }))
                     value: form.controller.editingBinding ? form.controller.editingBinding.gesture[modelData.field] : ""
                     onChanged: function(value) { form.controller.updateGesture(modelData.field, value); }
+                    onPopupOpenChanged: form.controller.choicePopupChanged(choice)
                 }
             }
 
-            Ui.Dropdown {
+            Choice {
+                id: actionChoice
                 Layout.fillWidth: true
                 label: strings.t("action")
                 options: form.controller.choices(Bindings.actionTypes)
                 value: form.controller.editingBinding ? form.controller.editingBinding.action.type : ""
                 onChanged: function(value) { form.controller.updateAction(value); }
+                onPopupOpenChanged: form.controller.choicePopupChanged(actionChoice)
             }
 
             ColumnLayout {
@@ -95,17 +105,25 @@ Controls.ScrollView {
 
                 Ui.TextField {
                     id: stepField
+                    readonly property Item focusBounds: parent
                     readonly property string stepText: form.controller.editingBinding
                         ? String(form.controller.editingBinding.action.step || "") : ""
 
                     Layout.fillWidth: true
                     text: stepText
+                    focusPolicy: Qt.StrongFocus
+                    Accessible.name: form.strings.t(form.controller.editingBinding?.action.type === "media-seek" ? "seconds" : "step")
                     validator: IntValidator { bottom: 1; top: 20 }
+                    onActiveFocusChanged: {
+                        if (!activeFocus)
+                            text = Qt.binding(function() { return stepField.stepText; });
+                        else if (focusReason === Qt.TabFocusReason || focusReason === Qt.BacktabFocusReason)
+                            selectAll();
+                    }
                     onTextEdited: {
                         if (acceptableInput)
                             form.controller.updateActionParameters({ type: form.controller.editingBinding.action.type, step: Number(text) });
                     }
-                    onEditingFinished: text = Qt.binding(function() { return stepField.stepText; })
                 }
             }
         }
