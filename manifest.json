@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "sametcn99.bar-scroll",
+  "name": "Bar Scroll",
+  "version": "0.0.1",
+  "author": "sametcn99",
+  "description": "Configurable mouse-wheel gestures on the Omarchy bar",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "Bar Scroll",
+    "description": "Adds wheel gestures without drawing an indicator",
+    "category": "Tools",
+    "allowMultiple": false,
+    "defaultSection": "left"
+  }
+}
