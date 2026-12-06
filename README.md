@@ -2,7 +2,7 @@
 
 Assign actions to mouse-wheel gestures on the built-in Omarchy bar. The default binding adjusts volume in the empty parts of the bar. Bar Scroll adds no visible indicator and runs in the existing Omarchy shell.
 
-[Project website](https://sametcn99.github.io/omarchy-bar-scroll/) · Interactive demo, installation, and downloads
+[Project website](https://sametcn99.github.io/omarchy-bar-scroll/) · Interactive demo, installation, and downloads · [Uninstall](#uninstall)
 
 ![Bar Scroll settings with a list of saved gestures and an Add gesture button](docs/screenshots/gesture-list.png)
 
@@ -57,7 +57,29 @@ Check the attachment and action status from the terminal.
 omarchy-shell sametcn99.bar-scroll status
 ```
 
-Turn gestures off in the panel or remove the plugin with `omarchy plugin remove sametcn99.bar-scroll`. To clean up the shortcut, delete the `setup.plugin.bar-scroll-settings` entry from the Omarchy menu file. The settings file stays available for reinstalling.
+## Uninstall
+
+### Keep your gesture settings
+
+Run the Omarchy removal command in a terminal and confirm the prompt. Your saved gestures stay in `~/.config/omarchy/bar-scroll.json` for a future reinstall.
+
+```sh
+omarchy plugin remove sametcn99.bar-scroll
+```
+
+If you installed the menu shortcut, open `~/.config/omarchy/extensions/omarchy-menu.jsonc` and remove the entire `setup.plugin.bar-scroll-settings` entry. Adjust its separating comma as needed and keep the other entries. If the installer created the file and the shortcut is its only entry, you can delete the file.
+
+### Remove settings and leftover files
+
+After uninstalling and removing the menu shortcut, permanently delete your saved gestures.
+
+```sh
+rm -f -- "$HOME/.config/omarchy/bar-scroll.json"
+```
+
+- If the menu installer created a backup, it printed the path under `~/.config/omarchy/extensions/` with a name matching `omarchy-menu.jsonc.*.bak`. Check and delete the specific backup from Bar Scroll’s installer when you no longer need it.
+- If you installed the files manually without Git, Omarchy may report a backup directory under `~/.config/omarchy/plugins/` named `.sametcn99.bar-scroll.bak.*`. Delete the directory reported by the removal command.
+- If you added a Hyprland keybinding for Bar Scroll, remove the binding you added from your Hyprland configuration.
 
 ## Development
 

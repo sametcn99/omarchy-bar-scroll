@@ -12,7 +12,7 @@ import jsonEditor from '../../docs/screenshots/json-editor.png';
 const repository = 'https://github.com/sametcn99/omarchy-bar-scroll';
 const releaseTag = 'v' + manifest.version;
 const screenshots = [gestureList, gestureEditor, jsonEditor];
-const sectionIds = ['features', 'screenshots', 'install'];
+const sectionIds = ['features', 'screenshots', 'install', 'uninstall'];
 const commands = [
   `omarchy plugin add ${repository}.git --enable &&\n  ~/.config/omarchy/plugins/${manifest.id}/scripts/install-menu.py`,
   `omarchy-shell shell summon ${manifest.id} '{}'`,
@@ -105,6 +105,8 @@ function App() {
             ))}
           </ol>
         </section>
+
+        <Uninstall labels={text.uninstall} clipboardLabels={text.install} />
 
         <section className="shell download" id="download">
           <div>
@@ -257,6 +259,45 @@ function Screenshots({ labels }) {
           <figcaption>{selected.note}</figcaption>
         </figure>
       </div>
+    </section>
+  );
+}
+
+function Uninstall({ labels, clipboardLabels }) {
+  return (
+    <section className="section shell uninstall" id="uninstall">
+      <div>
+        <h2>{labels.title}</h2>
+      </div>
+      <ol className="install-steps">
+        <li>
+          <div className="step-heading">
+            <h3>{labels.keep}</h3>
+            <p>{labels.keepNote}</p>
+          </div>
+          <Command code={`omarchy plugin remove ${manifest.id}`} labels={clipboardLabels} />
+        </li>
+        <li>
+          <div className="step-heading">
+            <h3>{labels.menu}</h3>
+            <p>{labels.menuFile} <code>~/.config/omarchy/extensions/omarchy-menu.jsonc</code></p>
+            <p>{labels.menuEntry} <code>setup.plugin.bar-scroll-settings</code></p>
+            <p>{labels.menuNote}</p>
+          </div>
+        </li>
+        <li>
+          <div className="step-heading">
+            <h3>{labels.purge}</h3>
+            <p>{labels.purgeNote}</p>
+          </div>
+          <Command code={'rm -f -- "$HOME/.config/omarchy/bar-scroll.json"'} labels={clipboardLabels} />
+          <ul className="cleanup-notes">
+            <li>{labels.menuBackup} <code>~/.config/omarchy/extensions/omarchy-menu.jsonc.*.bak</code></li>
+            <li>{labels.pluginBackup} <code>{`~/.config/omarchy/plugins/.${manifest.id}.bak.*`}</code></li>
+            <li>{labels.shortcut}</li>
+          </ul>
+        </li>
+      </ol>
     </section>
   );
 }
