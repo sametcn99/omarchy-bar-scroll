@@ -63,6 +63,7 @@
   "discardJsonPrompt": "Keep editing to fix the error, or discard the JSON edits and return to settings.",
   "discardJson": "Discard JSON edits",
   "keepEditing": "Keep editing",
+  "textNavigationHint": "Enter to edit. Esc returns to arrow-key navigation.",
   "shortcutTitle": "Bar Scroll Gestures",
   "shortcutsDisabled": "Bar Scroll gestures are disabled",
   "shortcutReview": "Review shortcut conflicts",

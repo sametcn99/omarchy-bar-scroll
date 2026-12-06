@@ -6,6 +6,7 @@ Controls.ScrollView {
     id: view
 
     property bool keyboardScrollable: false
+    signal navigationRequested(var event)
     contentWidth: availableWidth
     clip: true
     focusPolicy: keyboardScrollable ? Qt.TabFocus : Qt.NoFocus
@@ -48,8 +49,10 @@ Controls.ScrollView {
 
     Keys.onPressed: function(event) {
         const pageKey = event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown;
-        if (!pageKey && (!keyboardScrollable || Window.window.activeFocusItem !== view))
+        if (!pageKey && (!keyboardScrollable || Window.window.activeFocusItem !== view)) {
+            navigationRequested(event);
             return;
+        }
         const flickable = contentItem;
         const page = Math.max(1, flickable.height - Commons.Style.spacing.controlHeight);
         const step = Commons.Style.spacing.controlHeight;
@@ -62,9 +65,13 @@ Controls.ScrollView {
             [Qt.Key_End]: flickable.originY + flickable.contentHeight
         }[event.key];
         if (next !== undefined) {
+            const previous = flickable.contentY;
             scrollTo(next);
-            event.accepted = true;
+            event.accepted = Math.abs(flickable.contentY - previous) > 0.5
+                || (event.key !== Qt.Key_Up && event.key !== Qt.Key_Down);
         }
+        if (!event.accepted)
+            navigationRequested(event);
     }
 
     background: Rectangle {

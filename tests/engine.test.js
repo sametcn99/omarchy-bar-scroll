@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const bindings = require("../core/Bindings");
 const gestures = require("../core/Gestures");
 const shortcuts = require("../core/ShortcutConflicts");
+const arrows = require("../settings/ArrowNavigation");
 const { commandFor } = require("../core/Commands");
 
 const defaultGesture = bindings.defaults().bindings[0].gesture;
@@ -16,6 +17,26 @@ function configWith(rules) {
     }));
     return bindings.validate(config);
 }
+
+test("arrow navigation follows columns and scrollable sections", () => {
+    const close = { group: 0, x: 260, y: 0, width: 64, height: 32 };
+    const axis = { group: 1, x: 0, y: 48, width: 150, height: 44 };
+    const direction = { group: 1, x: 174, y: 52, width: 150, height: 40 };
+    const region = { group: 1, x: 0, y: 145, width: 150, height: 40 };
+    const monitor = { group: 1, x: 174, y: 145, width: 150, height: 40 };
+    const shortcutOffscreen = { group: 1, x: 0, y: 580, width: 324, height: 35 };
+    const save = { group: 2, x: 174, y: 200, width: 108, height: 32 };
+    const controls = [close, axis, direction, region, monitor, shortcutOffscreen, save];
+
+    assert.equal(arrows.nearest(axis, controls, 1, 0), direction);
+    assert.equal(arrows.nearest(axis, controls, 0, 1), region);
+    assert.equal(arrows.nearest(monitor, controls, 0, -1), direction);
+    assert.equal(arrows.nearest(axis, controls, 0, -1), close);
+    assert.equal(arrows.nearest(monitor, controls, 0, 1), shortcutOffscreen);
+    assert.equal(arrows.nearest(shortcutOffscreen, controls, 0, 1), save);
+    assert.equal(arrows.nearest(save, controls, 0, -1), shortcutOffscreen);
+    assert.equal(arrows.nearest(direction, controls, 1, 0), null);
+});
 
 test("Hyprland wheel conflicts respect direction, reverse scrolling, and modifier flags", () => {
     const listing = [

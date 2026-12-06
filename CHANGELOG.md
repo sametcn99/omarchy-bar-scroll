@@ -2,10 +2,10 @@
 
 ## 1.0.3
 
-- Navigate the gesture editor, general settings, and JSON editor with **Tab** and **Shift+Tab**. Long lists scroll to keep the focused control visible.
+- Navigate settings, gesture forms, the JSON editor, and confirmation screens with the arrow keys. Move vertically between rows and horizontally across a row. Long lists scroll to keep the focused control visible.
 - Open dropdowns with **Enter** or **Space**, move through options with the arrow keys, and close the dropdown with **Esc** before leaving the form.
 - Start deletion and shortcut conflict confirmations on **Cancel**. Restore focus to the edited field or gesture after cancelling or saving.
-- Let users tab out of the JSON editor and discard invalid edits explicitly. Add keyboard regression coverage for form fields, confirmations, and long lists.
+- Press **Enter** to edit a number or JSON and **Esc** to return to arrow-key navigation. Invalid JSON edits can be discarded explicitly. Add regression coverage that navigates forms, confirmations, and long lists without Tab.
 
 ## 1.0.2
 

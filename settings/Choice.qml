@@ -12,6 +12,7 @@ ColumnLayout {
     required property string value
     readonly property bool popupOpen: combo.popup.visible
     signal changed(string value)
+    signal navigationRequested(var event)
 
     function closePopup() { combo.popup.close(); }
 
@@ -46,6 +47,12 @@ ColumnLayout {
         onActivated: choice.changed(valueAt(currentIndex))
 
         Keys.onPressed: function(event) {
+            if (!popup.visible && event.modifiers === Qt.NoModifier
+                    && [Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down].includes(event.key)) {
+                choice.navigationRequested(event);
+                event.accepted = true;
+                return;
+            }
             if (!popup.visible && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)) {
                 openOnReturn = true;
                 event.accepted = true;

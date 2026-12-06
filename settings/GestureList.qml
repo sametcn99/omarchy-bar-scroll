@@ -153,6 +153,7 @@ FocusScrollView {
             value: list.controller.draft.scope
             onChanged: function(value) { list.controller.setOption("scope", value); }
             onPopupOpenChanged: list.controller.choicePopupChanged(scopeChoice)
+            onNavigationRequested: event => list.controller.navigate(event)
         }
 
         Repeater {

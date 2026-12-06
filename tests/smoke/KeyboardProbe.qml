@@ -22,6 +22,7 @@ Panel {
                 page: probe.page,
                 focus: item?.Accessible.name || "",
                 description: item?.Accessible.description || "",
+                editingText: !!item?.editingText,
                 choiceOpen: !!probe.openChoice,
                 scrolled: !!viewport && viewport.contentY > viewport.originY,
                 focusInView: !scroll || (y >= -1 && y + height <= scroll.height + 1),

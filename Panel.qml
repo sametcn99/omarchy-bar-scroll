@@ -8,6 +8,7 @@ import qs.Ui as Ui
 import "core/Bindings.js" as Bindings
 import "core/ShortcutConflicts.js" as ShortcutConflicts
 import "settings" as Settings
+import "settings/ArrowNavigation.js" as ArrowNavigation
 
 Item {
     id: root
@@ -81,6 +82,56 @@ Item {
             openChoice = choice;
         else if (openChoice === choice)
             openChoice = null;
+    }
+
+    function focusPosition(item) {
+        for (let section = item; section && section !== controls; section = section.parent) {
+            if (section.navigationSection === undefined)
+                continue;
+            const bounds = item.focusBounds || item;
+            const position = bounds.mapToItem(controls, 0, 0);
+            return { item, group: section.navigationSection, x: position.x, y: position.y,
+                width: bounds.width, height: bounds.height };
+        }
+        return null;
+    }
+
+    function navigate(event) {
+        if (openChoice || waitingForSave || event.modifiers !== Qt.NoModifier)
+            return false;
+        const dx = event.key === Qt.Key_Left ? -1 : event.key === Qt.Key_Right ? 1 : 0;
+        const dy = event.key === Qt.Key_Up ? -1 : event.key === Qt.Key_Down ? 1 : 0;
+        if (!(dx || dy))
+            return false;
+        const focus = card.Window.window?.activeFocusItem;
+        if (!focus || focus.editingText)
+            return false;
+        const current = focusPosition(focus);
+        if (!current)
+            return false;
+
+        const positions = [];
+        const visited = new Set([focus]);
+        for (let item = focus.nextItemInFocusChain(true); item && !visited.has(item); item = item.nextItemInFocusChain(true)) {
+            visited.add(item);
+            if (!item.visible || !item.enabled)
+                continue;
+            const position = focusPosition(item);
+            if (position)
+                positions.push(position);
+        }
+
+        const next = ArrowNavigation.nearest(current, positions, dx, dy);
+        if (next)
+            next.item.forceActiveFocus(dy < 0 || dx < 0 ? Qt.BacktabFocusReason : Qt.TabFocusReason);
+        event.accepted = true;
+        return true;
+    }
+
+    function startsTextEditing(event) {
+        if (event.modifiers & (Qt.ControlModifier | Qt.MetaModifier))
+            return [Qt.Key_A, Qt.Key_V, Qt.Key_X].includes(event.key);
+        return !(event.modifiers & Qt.AltModifier) && event.text !== "" && event.text.charCodeAt(0) >= 32;
     }
 
     function focusConfirmation() {
@@ -256,6 +307,7 @@ Item {
 
     function pasteJson() {
         json.forceActiveFocus();
+        json.editingText = true;
         json.selectAll();
         json.paste();
     }
@@ -483,12 +535,15 @@ Item {
             MouseArea { anchors.fill: parent; onClicked: function(mouse) { mouse.accepted = true; } }
 
             ColumnLayout {
+                id: controls
                 anchors.fill: parent
                 anchors.margins: Commons.Style.space(20)
                 spacing: Commons.Style.space(12)
                 Keys.onEscapePressed: root.goBack()
+                Keys.onPressed: function(event) { root.navigate(event); }
 
                 RowLayout {
+                    readonly property int navigationSection: 0
                     Layout.fillWidth: true
 
                     Text {
@@ -533,6 +588,7 @@ Item {
 
                 Settings.GestureList {
                     id: gestureList
+                    readonly property int navigationSection: 1
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     visible: (root.page === "gestures" || root.inShortcuts) && !root.confirming
@@ -543,19 +599,23 @@ Item {
                     readOnly: root.inShortcuts
                     bindings: readOnly ? (root.store && root.store.config ? root.store.config.bindings : [])
                         : root.draft.bindings
+                    onNavigationRequested: event => root.navigate(event)
                 }
 
                 Settings.BindingForm {
                     id: bindingForm
+                    readonly property int navigationSection: 1
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     visible: root.inEditor && !root.confirming
                     enabled: !root.waitingForSave && !root.pendingShortcutSave
                     controller: root
                     strings: translations
+                    onNavigationRequested: event => root.navigate(event)
                 }
 
                 Controls.ScrollView {
+                    readonly property int navigationSection: 1
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     visible: root.inJson && !root.confirming
@@ -564,8 +624,11 @@ Item {
 
                     Controls.TextArea {
                         id: json
+                        property bool editingText: false
                         activeFocusOnTab: true
                         Accessible.name: translations.t("jsonEditor")
+                        Accessible.description: translations.t("textNavigationHint")
+                        readOnly: !editingText
                         textFormat: TextEdit.PlainText
                         color: Commons.Color.popups.text
                         selectionColor: Commons.Color.accent
@@ -574,14 +637,28 @@ Item {
                         wrapMode: TextEdit.Wrap
                         selectByMouse: true
                         Keys.onPressed: function(event) {
-                            if (event.key !== Qt.Key_Tab && event.key !== Qt.Key_Backtab)
+                            if (!editingText && root.navigate(event))
                                 return;
-                            const forward = event.key === Qt.Key_Tab && !(event.modifiers & Qt.ShiftModifier);
-                            const next = nextItemInFocusChain(forward);
-                            if (next && next !== json)
-                                next.forceActiveFocus(forward ? Qt.TabFocusReason : Qt.BacktabFocusReason);
-                            event.accepted = true;
+                            if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) {
+                                const forward = event.key === Qt.Key_Tab && !(event.modifiers & Qt.ShiftModifier);
+                                const next = nextItemInFocusChain(forward);
+                                if (next && next !== json)
+                                    next.forceActiveFocus(forward ? Qt.TabFocusReason : Qt.BacktabFocusReason);
+                                event.accepted = true;
+                            } else if (editingText && event.key === Qt.Key_Escape) {
+                                editingText = false;
+                                event.accepted = true;
+                            } else if (!editingText) {
+                                if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                                    editingText = true;
+                                    event.accepted = true;
+                                } else if (root.startsTextEditing(event)) {
+                                    editingText = true;
+                                }
+                            }
                         }
+                        onActiveFocusChanged: if (!activeFocus) editingText = false
+                        TapHandler { onPressedChanged: if (pressed) json.editingText = true }
                         onTextChanged: if (activeFocus) root.dirty = true
                         background: Rectangle {
                             color: Commons.Color.background
@@ -590,6 +667,17 @@ Item {
                             radius: Commons.Style.cornerRadius
                         }
                     }
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    visible: root.inJson && !root.confirming
+                    text: translations.t("textNavigationHint")
+                    textFormat: Text.PlainText
+                    color: Commons.Color.popups.text
+                    font.family: Commons.Style.font.family
+                    font.pixelSize: Commons.Style.font.caption
+                    wrapMode: Text.Wrap
                 }
 
                 Text {
@@ -608,6 +696,7 @@ Item {
                 }
 
                 Flow {
+                    readonly property int navigationSection: 2
                     Layout.fillWidth: true
                     spacing: Commons.Style.space(6)
                     visible: !root.inShortcuts && !root.confirming
@@ -665,11 +754,13 @@ Item {
                 }
 
                 Settings.FocusScrollView {
+                    readonly property int navigationSection: 1
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     visible: root.confirming
                     keyboardScrollable: true
                     Accessible.name: promptText.text
+                    onNavigationRequested: event => root.navigate(event)
 
                     Text {
                         id: promptText
@@ -689,6 +780,7 @@ Item {
                 }
 
                 Flow {
+                    readonly property int navigationSection: 2
                     Layout.fillWidth: true
                     spacing: Commons.Style.space(6)
                     visible: root.confirming

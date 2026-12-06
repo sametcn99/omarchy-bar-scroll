@@ -37,7 +37,7 @@ Use the same summon command in an optional Hyprland keybinding. The plugin has n
 
 Select **Add gesture** or choose a saved gesture to open its editor. **Save gesture** applies the change and returns to the list. **Back**, **Cancel**, and **Esc** discard the uncommitted gesture edit.
 
-Use **Tab** and **Shift+Tab** to move between controls. Press **Enter** or **Space** to activate a button or open a selector. In a selector, use the arrow keys to highlight an option and **Enter** to select it. **Esc** closes the selector before going back. **Ctrl+S** saves from the gesture form or JSON editor. Confirmation screens focus the cancel option first.
+Use **↑ / ↓** to move between rows and **← / →** to move across a row. Press **Enter** or **Space** to activate a button or open a selector. In a selector, use the arrow keys to highlight an option and **Enter** to select it. In a text field, press **Enter** to edit and **Esc** to return to navigation. **Ctrl+S** saves from the gesture form or JSON editor. Confirmation screens focus the cancel option first.
 
 **Learn → Bar Scroll Gestures** shows the current gesture list next to Omarchy’s **Keybindings** menu entry. It reads the active settings, so additions, edits, and removals appear automatically.
 

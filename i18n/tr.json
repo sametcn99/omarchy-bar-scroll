@@ -63,6 +63,7 @@
   "discardJsonPrompt": "Hatayı düzeltmek için düzenlemeye devam et veya JSON değişikliklerini atıp ayarlara dön.",
   "discardJson": "JSON değişikliklerini at",
   "keepEditing": "Düzenlemeye devam et",
+  "textNavigationHint": "Düzenlemek için Enter’a bas. Esc ok tuşlarıyla gezinmeye döner.",
   "shortcutTitle": "Bar Scroll Hareketleri",
   "shortcutsDisabled": "Bar Scroll hareketleri devre dışı",
   "shortcutReview": "Kısayol çakışmalarını incele",

@@ -78,6 +78,7 @@ FocusScrollView {
                     value: form.controller.editingBinding ? form.controller.editingBinding.gesture[modelData.field] : ""
                     onChanged: function(value) { form.controller.updateGesture(modelData.field, value); }
                     onPopupOpenChanged: form.controller.choicePopupChanged(choice)
+                    onNavigationRequested: event => form.controller.navigate(event)
                 }
             }
 
@@ -89,6 +90,7 @@ FocusScrollView {
                 value: form.controller.editingBinding ? form.controller.editingBinding.action.type : ""
                 onChanged: function(value) { form.controller.updateAction(value); }
                 onPopupOpenChanged: form.controller.choicePopupChanged(actionChoice)
+                onNavigationRequested: event => form.controller.navigate(event)
             }
 
             ColumnLayout {
@@ -106,19 +108,41 @@ FocusScrollView {
                 Ui.TextField {
                     id: stepField
                     readonly property Item focusBounds: parent
+                    property bool editingText: false
                     readonly property string stepText: form.controller.editingBinding
                         ? String(form.controller.editingBinding.action.step || "") : ""
 
                     Layout.fillWidth: true
                     text: stepText
+                    readOnly: !editingText
                     focusPolicy: Qt.StrongFocus
                     Accessible.name: form.strings.t(form.controller.editingBinding?.action.type === "media-seek" ? "seconds" : "step")
+                    Accessible.description: form.strings.t("textNavigationHint")
                     validator: IntValidator { bottom: 1; top: 20 }
+                    Keys.onPressed: function(event) {
+                        if (!editingText && form.controller.navigate(event))
+                            return;
+                        const enter = event.key === Qt.Key_Return || event.key === Qt.Key_Enter;
+                        if (editingText && (event.key === Qt.Key_Escape || enter)) {
+                            finishEditing();
+                            event.accepted = true;
+                        } else if (!editingText && (enter || form.controller.startsTextEditing(event))) {
+                            editingText = true;
+                            selectAll();
+                            event.accepted = enter;
+                        }
+                    }
+                    TapHandler { onPressedChanged: if (pressed) stepField.editingText = true }
+
+                    function finishEditing() {
+                        editingText = false;
+                        deselect();
+                        text = Qt.binding(function() { return stepField.stepText; });
+                    }
+
                     onActiveFocusChanged: {
                         if (!activeFocus)
-                            text = Qt.binding(function() { return stepField.stepText; });
-                        else if (focusReason === Qt.TabFocusReason || focusReason === Qt.BacktabFocusReason)
-                            selectAll();
+                            finishEditing();
                     }
                     onTextEdited: {
                         if (acceptableInput)
