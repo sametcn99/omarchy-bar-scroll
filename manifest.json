@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "sametcn99.bar-scroll",
   "name": "Bar Scroll",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "author": "sametcn99",
   "description": "Configurable mouse-wheel gestures on the Omarchy bar",
   "kinds": [

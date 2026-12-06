@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.2
+
+- Show saved gestures under **Learn → Bar Scroll Gestures** in the Omarchy menu. The list updates as gestures are added, edited, or removed.
+- Check Hyprland wheel shortcuts when saving a gesture from the gesture editor or JSON panel. Review matching shortcuts and choose **Cancel** or **Save anyway**.
+- Add the gesture list shortcut through the existing menu installer. After updating an existing installation, rerun `scripts/install-menu.py` from the installed plugin directory to add the new entry.
+- Publish an English and Turkish project site with an interactive demo, screenshots, installation commands, downloads, and a complete uninstall guide. The README also covers uninstall and cleanup.
+
 ## 1.0.1
 
 - Open dedicated screens for adding and editing gestures. Saving returns to the gesture list.
