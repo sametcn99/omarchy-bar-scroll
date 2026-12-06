@@ -31,13 +31,15 @@ Item {
             }
         }
         const displayed = text === null ? (next ? pretty(next) : "") : text;
-        if (!ready || rawText !== displayed || loadError !== error)
-            revision++;
+        const changed = !ready || rawText !== displayed || loadError !== error;
         rawText = displayed;
         loadError = error;
-        ready = true;
         if (next && (!config || JSON.stringify(config) !== JSON.stringify(next)))
             config = next;
+        // The panel reads the full snapshot from the revision change signal.
+        if (changed)
+            revision++;
+        ready = true;
     }
 
     function save(text, expectedRevision) {

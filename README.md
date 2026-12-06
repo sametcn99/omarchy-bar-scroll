@@ -51,7 +51,7 @@ Turn gestures off in the panel or remove the plugin with `omarchy plugin remove 
 
 ```sh
 omarchy plugin validate .
-node --test tests/engine.test.js
+node --test tests/*.test.js
 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software /usr/lib/qt6/bin/qmltestrunner -input tests
 ```
 

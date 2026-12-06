@@ -24,15 +24,34 @@ Item {
                 onClicked: tests.clicks++
                 onWheel: function(event) {
                     tests.widgetEvents++;
-                    event.accepted = true;
+                    event.accepted = tests.widgetAccepts;
                 }
+            }
+        }
+
+        Item {
+            id: clipParent
+            x: 90
+            width: 25
+            height: 80
+            clip: true
+
+            Item {
+                x: 30
+                width: 30
+                height: 80
+                property string widgetKey: "overflow-widget"
+                property Item widgetRoom: this
+                property Item activeItem: this
+                property var window: null
             }
         }
 
         Adapter.WheelSurface {
             id: adapter
-            handleWheel: function(event) {
+            handleWheel: function(event, smooth) {
                 tests.gestures++;
+                tests.smooth = smooth;
                 tests.modifiers = event.modifiers;
                 return tests.accept;
             }
@@ -49,6 +68,8 @@ Item {
         property int clicks
         property int modifiers
         property bool accept
+        property bool widgetAccepts
+        property bool smooth
 
         function init() {
             gestures = 0;
@@ -56,7 +77,12 @@ Item {
             clicks = 0;
             modifiers = 0;
             accept = true;
+            widgetAccepts = true;
+            smooth = false;
+            target.visible = true;
+            clipParent.clip = true;
             adapter.scope = "empty";
+            adapter.touchpad = false;
             adapter.suspended = false;
         }
 
@@ -84,6 +110,40 @@ Item {
             compare(widgetEvents, 0);
             accept = false;
             mouseWheel(nativeBar, 20, 30, 0, 120);
+            compare(widgetEvents, 1);
+        }
+
+        function test_fallbackRunsAfterAWidgetDeclines() {
+            adapter.scope = "fallback";
+            widgetAccepts = false;
+            mouseWheel(nativeBar, 20, 30, 0, 120);
+            compare(widgetEvents, 1);
+            compare(gestures, 1);
+        }
+
+        function test_hiddenAndClippedWidgetsLeaveEmptySpace() {
+            target.visible = false;
+            mouseWheel(nativeBar, 20, 30, 0, 120);
+            mouseWheel(nativeBar, 130, 30, 0, 120);
+            compare(gestures, 2);
+            compare(widgetEvents, 0);
+
+            clipParent.clip = false;
+            mouseWheel(nativeBar, 130, 30, 0, 120);
+            compare(gestures, 2);
+        }
+
+        function test_physicalWheelUsesOnePathWithTouchpadEnabled() {
+            adapter.touchpad = true;
+            mouseWheel(nativeBar, 180, 30, 0, 120);
+            compare(gestures, 1);
+            compare(smooth, false);
+        }
+
+        function test_wheelWhilePressedPassesThroughOverride() {
+            adapter.scope = "override";
+            mouseWheel(nativeBar, 20, 30, 0, 120, Qt.LeftButton);
+            compare(gestures, 0);
             compare(widgetEvents, 1);
         }
 
