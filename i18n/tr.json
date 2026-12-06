@@ -58,5 +58,18 @@
   "cancel": "İptal",
   "saveGesture": "Hareketi kaydet",
   "removePrompt": "“%1” hareketi kaldırılsın mı?",
-  "jsonEditor": "JSON düzenleyici"
+  "jsonEditor": "JSON düzenleyici",
+  "shortcutTitle": "Bar Scroll Hareketleri",
+  "shortcutsDisabled": "Bar Scroll hareketleri devre dışı",
+  "shortcutReview": "Kısayol çakışmalarını incele",
+  "shortcutChecking": "Hyprland kısayolları kontrol ediliyor…",
+  "shortcutCheckFailed": "Hyprland kısayolları kontrol edilemedi. İptal edebilir veya değişikliği yine de kaydedebilirsin.",
+  "shortcutConflictDetail": "Bu Hyprland kısayolları aynı girdiyi kullanıyor. Mevcut kısayol da çalışabilir veya kaydırmanın Bar Scroll’a ulaşmasını engelleyebilir.",
+  "shortcutSaveAnyway": "Yine de kaydet",
+  "shortcutAnyModifiers": "Herhangi bir değiştirici",
+  "shortcutSubmap": "Kısayol modu %1",
+  "mouse_up": "Yukarı kaydır",
+  "mouse_down": "Aşağı kaydır",
+  "mouse_left": "Sola kaydır",
+  "mouse_right": "Sağa kaydır"
 }

@@ -1,10 +1,12 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as Controls
+import Quickshell.Io
 import Quickshell.Wayland
 import qs.Commons as Commons
 import qs.Ui as Ui
 import "core/Bindings.js" as Bindings
+import "core/ShortcutConflicts.js" as ShortcutConflicts
 import "settings" as Settings
 
 Item {
@@ -18,8 +20,12 @@ Item {
     property string page: "gestures"
     readonly property bool inEditor: page === "editor"
     readonly property bool inJson: page === "json"
+    readonly property bool inShortcuts: page === "shortcuts"
     property bool dirty: false
     property bool waitingForSave: false
+    property var pendingShortcutSave: null
+    property string shortcutWarning: ""
+    readonly property bool confirmingShortcutSave: shortcutWarning !== ""
     property int revision: -1
     property var draft: Bindings.defaults()
     property int editingIndex: -1
@@ -31,14 +37,19 @@ Item {
     function open(payload) {
         opened = true;
         clearGestureEditor();
-        page = "gestures";
-        reload();
+        clearShortcutCheck();
         let requested = null;
         try {
             requested = JSON.parse(payload || "{}");
         } catch (error) {
             // A malformed IPC payload still opens the standard view.
         }
+        if (requested && requested.view === "shortcuts") {
+            showPage("shortcuts");
+            return;
+        }
+        page = "gestures";
+        reload();
         showPage(requested && requested.view === "json" ? "json" : page);
     }
 
@@ -50,6 +61,11 @@ Item {
     function goBack() {
         if (waitingForSave)
             return;
+        if (pendingShortcutSave) {
+            clearShortcutCheck();
+            showPage(page);
+            return;
+        }
         if (inEditor) {
             if (removingGesture) {
                 removingGesture = false;
@@ -80,6 +96,7 @@ Item {
     }
 
     function close() {
+        clearShortcutCheck();
         opened = false;
     }
 
@@ -91,7 +108,7 @@ Item {
     }
 
     function reload() {
-        if (!store || !store.ready)
+        if (inShortcuts || !store || !store.ready)
             return;
         revision = store.revision;
         draft = store.config || Bindings.defaults();
@@ -186,7 +203,7 @@ Item {
     }
 
     function save() {
-        if (!store || !store.ready || waitingForSave)
+        if (inShortcuts || !store || !store.ready || waitingForSave || pendingShortcutSave || shortcutCheck.running)
             return;
         let text;
         if (inEditor) {
@@ -204,12 +221,92 @@ Item {
             text = inJson ? json.text : store.pretty(draft);
         }
 
+        let candidate;
+        try {
+            candidate = Bindings.parse(text);
+        } catch (error) {
+            message = error.message;
+            failed = true;
+            return;
+        }
+        const saved = store.config || Bindings.defaults();
+        const gestures = inEditor && !removingGesture
+            ? [candidate.bindings[editingIndex < 0 ? candidate.bindings.length - 1 : editingIndex].gesture]
+            : ShortcutConflicts.changedGestures(saved, candidate);
+        if (gestures.length === 0) {
+            writeSettings(text, revision);
+            return;
+        }
+
+        pendingShortcutSave = { text, revision, gestures, reverseScroll: candidate.reverseScroll };
+        shortcutCheck.running = true;
+    }
+
+    function writeSettings(text, expectedRevision) {
         waitingForSave = true;
-        if (!store.save(text, revision)) {
+        if (!store || !store.save(text, expectedRevision)) {
             waitingForSave = false;
-            message = store.saveError;
+            message = store ? store.saveError : translations.t("loading");
             failed = true;
         }
+    }
+
+    function clearShortcutCheck() {
+        pendingShortcutSave = null;
+        shortcutWarning = "";
+    }
+
+    function saveAfterShortcutCheck() {
+        const save = pendingShortcutSave;
+        clearShortcutCheck();
+        if (save) {
+            showPage(page);
+            writeSettings(save.text, save.revision);
+        }
+    }
+
+    function finishShortcutCheck(exitCode, exitStatus) {
+        if (!pendingShortcutSave)
+            return;
+        let conflicts;
+        try {
+            if (exitCode !== 0 || exitStatus !== 0)
+                throw new Error("Hyprland bind listing failed");
+            const binds = ShortcutConflicts.parseBinds(shortcutOutput.text);
+            conflicts = ShortcutConflicts.findConflicts(binds, pendingShortcutSave.gestures,
+                pendingShortcutSave.reverseScroll);
+        } catch (error) {
+            shortcutWarning = translations.t("shortcutCheckFailed");
+        }
+        if (conflicts && conflicts.length === 0) {
+            saveAfterShortcutCheck();
+            return;
+        }
+        if (conflicts) {
+            const matches = new Set(conflicts.map(shortcutName));
+            shortcutWarning = translations.t("shortcutConflictDetail") + "\n\n• " + [...matches].join("\n• ");
+        }
+        Qt.callLater(function() {
+            if (root.confirmingShortcutSave)
+                cancelShortcutSave.forceActiveFocus();
+        });
+    }
+
+    function shortcutName(binding) {
+        const keys = binding.ignoreMods
+            ? [translations.t("shortcutAnyModifiers")]
+            : ShortcutConflicts.modifiersForMask(binding.mask);
+        const label = keys.concat(translations.t(binding.key)).join(" + ");
+        const description = binding.description ? " · " + binding.description.slice(0, 160) : "";
+        const submap = binding.submap ? " · " + translations.t("shortcutSubmap").arg(binding.submap.slice(0, 80)) : "";
+        return label + description + submap;
+    }
+
+    Process {
+        id: shortcutCheck
+        command: ["timeout", "2s", "hyprctl", "binds"]
+        stdout: StdioCollector { id: shortcutOutput }
+        onExited: function(exitCode, exitStatus) { root.finishShortcutCheck(exitCode, exitStatus); }
     }
 
     function choices(keys) {
@@ -280,7 +377,8 @@ Item {
 
         Shortcut {
             sequences: [StandardKey.Save]
-            enabled: root.opened && (root.inEditor || root.dirty) && !root.waitingForSave
+            enabled: root.opened && !root.inShortcuts && (root.inEditor || root.dirty)
+                && !root.waitingForSave && !root.pendingShortcutSave
             onActivated: root.save()
         }
 
@@ -314,9 +412,9 @@ Item {
                     Text {
                         id: title
                         Layout.fillWidth: true
-                        text: translations.t(root.inEditor
-                            ? (root.editingIndex < 0 ? "add" : "edit")
-                            : (root.inJson ? "jsonEditor" : "title"))
+                        text: translations.t(root.confirmingShortcutSave ? "shortcutReview"
+                            : root.inEditor ? (root.editingIndex < 0 ? "add" : "edit")
+                            : root.inJson ? "jsonEditor" : root.inShortcuts ? "shortcutTitle" : "title")
                         textFormat: Text.PlainText
                         color: Commons.Color.popups.text
                         font.family: Commons.Style.font.family
@@ -326,7 +424,7 @@ Item {
                     }
 
                     Ui.Button {
-                        text: translations.t(root.page === "gestures" ? "close" : "back")
+                        text: translations.t(root.page === "gestures" || root.inShortcuts ? "close" : "back")
                         focusable: true
                         enabled: !root.waitingForSave
                         onClicked: root.goBack()
@@ -335,11 +433,14 @@ Item {
 
                 Text {
                     Layout.fillWidth: true
+                    visible: !root.confirmingShortcutSave
                     textFormat: Text.PlainText
                     color: Commons.Color.popups.text
                     font.family: Commons.Style.font.family
                     font.pixelSize: Commons.Style.font.caption
                     text: !root.store || !root.store.ready ? translations.t("loading")
+                        : root.inShortcuts && root.store.config && !root.store.config.enabled
+                            ? translations.t("shortcutsDisabled")
                         : Object.keys(root.service.screens).length > 0
                             ? translations.t("screenStatus").arg(Object.keys(root.service.screens).sort().join(", "))
                             : translations.t("screenUnavailable")
@@ -349,17 +450,21 @@ Item {
                 Settings.GestureList {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    visible: root.page === "gestures" && !!root.store && root.store.ready
+                    visible: (root.page === "gestures" || root.inShortcuts) && !root.confirmingShortcutSave
+                        && !!root.store && root.store.ready
                     enabled: !root.waitingForSave
                     controller: root
                     strings: translations
+                    readOnly: root.inShortcuts
+                    bindings: readOnly ? (root.store && root.store.config ? root.store.config.bindings : [])
+                        : root.draft.bindings
                 }
 
                 Settings.BindingForm {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    visible: root.inEditor && !root.removingGesture
-                    enabled: !root.waitingForSave
+                    visible: root.inEditor && !root.removingGesture && !root.confirmingShortcutSave
+                    enabled: !root.waitingForSave && !root.pendingShortcutSave
                     controller: root
                     strings: translations
                 }
@@ -379,8 +484,8 @@ Item {
                 Controls.ScrollView {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    visible: root.inJson
-                    enabled: !root.waitingForSave
+                    visible: root.inJson && !root.confirmingShortcutSave
+                    enabled: !root.waitingForSave && !root.pendingShortcutSave
                     clip: true
 
                     Controls.TextArea {
@@ -402,10 +507,13 @@ Item {
 
                 Text {
                     Layout.fillWidth: true
-                    visible: text !== ""
-                    text: root.message || (root.page === "gestures" && root.service ? root.service.actionError : "")
+                    visible: text !== "" && !root.confirmingShortcutSave
+                    text: root.inShortcuts ? (root.store ? root.store.loadError : "")
+                        : root.pendingShortcutSave ? translations.t("shortcutChecking")
+                        : root.message || (root.page === "gestures" && root.service ? root.service.actionError : "")
                     textFormat: Text.PlainText
-                    color: root.failed || (!root.message && root.service && root.service.actionError)
+                    color: (root.inShortcuts && text !== "") || root.failed
+                        || (!root.message && root.service && root.service.actionError)
                         ? Commons.Color.urgent : Commons.Color.popups.text
                     font.family: Commons.Style.font.family
                     font.pixelSize: Commons.Style.font.caption
@@ -415,7 +523,8 @@ Item {
                 Flow {
                     Layout.fillWidth: true
                     spacing: Commons.Style.space(6)
-                    enabled: !!root.store && root.store.ready && !root.waitingForSave
+                    visible: !root.inShortcuts && !root.confirmingShortcutSave
+                    enabled: !!root.store && root.store.ready && !root.waitingForSave && !root.pendingShortcutSave
 
                     Ui.Button {
                         visible: root.page === "gestures"
@@ -473,6 +582,42 @@ Item {
                         focusable: true
                         enabled: root.inEditor || root.dirty
                         onClicked: root.save()
+                    }
+                }
+
+                Controls.ScrollView {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    visible: root.confirmingShortcutSave
+                    contentWidth: availableWidth
+                    clip: true
+
+                    Text {
+                        width: parent.width
+                        text: root.shortcutWarning
+                        textFormat: Text.PlainText
+                        color: Commons.Color.popups.text
+                        font.family: Commons.Style.font.family
+                        font.pixelSize: Commons.Style.font.body
+                        wrapMode: Text.Wrap
+                    }
+                }
+
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: Commons.Style.space(6)
+                    visible: root.confirmingShortcutSave
+
+                    Ui.Button {
+                        id: cancelShortcutSave
+                        text: translations.t("cancel")
+                        focusable: true
+                        onClicked: root.goBack()
+                    }
+                    Ui.Button {
+                        text: translations.t("shortcutSaveAnyway")
+                        focusable: true
+                        onClicked: root.saveAfterShortcutCheck()
                     }
                 }
             }

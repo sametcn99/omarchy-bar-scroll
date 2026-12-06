@@ -8,7 +8,8 @@ SCRIPT = runpy.run_path(str(Path(__file__).resolve().parents[1] / "scripts/insta
 add_entry = SCRIPT["add_entry"]
 install = SCRIPT["install"]
 ENTRY_ID = SCRIPT["ENTRY_ID"]
-ENTRY = SCRIPT["ENTRY"]
+ENTRIES = SCRIPT["ENTRIES"]
+GESTURES_ID = SCRIPT["GESTURES_ID"]
 
 
 class InstallMenuTest(unittest.TestCase):
@@ -17,7 +18,7 @@ class InstallMenuTest(unittest.TestCase):
             path = Path(directory) / "extensions" / "menu.jsonc"
 
             self.assertEqual(install(path), (True, None))
-            self.assertEqual(json.loads(path.read_bytes()), {ENTRY_ID: ENTRY})
+            self.assertEqual(json.loads(path.read_bytes()), ENTRIES)
             before = path.stat()
             self.assertEqual(install(path), (False, None))
             self.assertEqual(path.stat().st_ino, before.st_ino)
@@ -27,7 +28,7 @@ class InstallMenuTest(unittest.TestCase):
         source = "// My menu"
         result = add_entry(source)
         self.assertTrue(result.startswith(source + "\n{\n"))
-        self.assertEqual(json.loads(result.split("\n", 1)[1]), {ENTRY_ID: ENTRY})
+        self.assertEqual(json.loads(result.split("\n", 1)[1]), ENTRIES)
 
     def test_comments_trailing_commas_and_crlf_are_preserved(self):
         source = (
@@ -45,18 +46,21 @@ class InstallMenuTest(unittest.TestCase):
         result = add_entry(source)
         self.assertIn('"notes": {"action": "true"},\n  // Before the brace\n', result)
         cleaned = "\n".join(line for line in result.splitlines() if not line.strip().startswith("//"))
-        self.assertEqual(json.loads(cleaned), {"notes": {"action": "true"}, ENTRY_ID: ENTRY})
+        self.assertEqual(json.loads(cleaned), {"notes": {"action": "true"}, **ENTRIES})
 
     def test_wrapped_menu_uses_items_without_changing_other_keys(self):
         source = '{"schemaVersion":1,"items":{"first":{"action":"true"}},"metadata":{"label":"End"}}'
         result = json.loads(add_entry(source))
-        self.assertEqual(result["items"], {"first": {"action": "true"}, ENTRY_ID: ENTRY})
+        self.assertEqual(result["items"], {"first": {"action": "true"}, **ENTRIES})
         self.assertEqual(result["metadata"], {"label": "End"})
         self.assertEqual(result["schemaVersion"], 1)
 
-    def test_custom_existing_shortcut_is_preserved(self):
-        source = json.dumps({ENTRY_ID: {"label": "My scroll menu", "action": "my-settings"}})
-        self.assertEqual(add_entry(source), source)
+    def test_custom_existing_shortcut_is_preserved_when_adding_the_gesture_list(self):
+        custom = {"label": "My scroll menu", "action": "my-settings"}
+        source = json.dumps({ENTRY_ID: custom})
+        result = add_entry(source)
+        self.assertEqual(json.loads(result), {ENTRY_ID: custom, GESTURES_ID: ENTRIES[GESTURES_ID]})
+        self.assertEqual(add_entry(result), result)
 
     def test_linked_menu_keeps_the_link_permissions_and_original_backup(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -79,7 +83,8 @@ class InstallMenuTest(unittest.TestCase):
             self.assertEqual(list(root.glob("*.bak")), [backup])
 
     def test_invalid_or_conflicting_files_are_left_untouched(self):
-        sources = ('{"items":', '[]', '{"notJson":NaN}', json.dumps({ENTRY_ID: None}))
+        sources = ('{"items":', '[]', '{"notJson":NaN}', json.dumps({ENTRY_ID: None}),
+                   json.dumps({GESTURES_ID: None}))
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "menu.jsonc"
             for source in sources:

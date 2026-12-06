@@ -241,6 +241,7 @@ function Screenshots({ labels }) {
         <div className="showcase-copy">
           <h2>{labels.title}</h2>
           <p>{labels.intro}</p>
+          <p>{labels.shortcuts}</p>
           <div className="gallery-controls" role="group" aria-label={labels.title}>
             {labels.items.map((item, index) => (
               <button key={index} type="button" aria-pressed={selection === index}
@@ -281,7 +282,11 @@ function Uninstall({ labels, clipboardLabels }) {
           <div className="step-heading">
             <h3>{labels.menu}</h3>
             <p>{labels.menuFile} <code>~/.config/omarchy/extensions/omarchy-menu.jsonc</code></p>
-            <p>{labels.menuEntry} <code>setup.plugin.bar-scroll-settings</code></p>
+            <p>{labels.menuEntry}</p>
+            <ul className="cleanup-notes">
+              <li><code>setup.plugin.bar-scroll-settings</code></li>
+              <li><code>learn.bar-scroll-gestures</code></li>
+            </ul>
             <p>{labels.menuNote}</p>
           </div>
         </li>
@@ -292,7 +297,7 @@ function Uninstall({ labels, clipboardLabels }) {
           </div>
           <Command code={'rm -f -- "$HOME/.config/omarchy/bar-scroll.json"'} labels={clipboardLabels} />
           <ul className="cleanup-notes">
-            <li>{labels.menuBackup} <code>~/.config/omarchy/extensions/omarchy-menu.jsonc.*.bak</code></li>
+            <li>{labels.menuBackup} <code>omarchy-menu.jsonc.*.bak</code></li>
             <li>{labels.pluginBackup} <code>{`~/.config/omarchy/plugins/.${manifest.id}.bak.*`}</code></li>
             <li>{labels.shortcut}</li>
           </ul>

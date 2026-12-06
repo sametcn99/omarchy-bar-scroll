@@ -58,5 +58,18 @@
   "cancel": "Cancel",
   "saveGesture": "Save gesture",
   "removePrompt": "Remove “%1”?",
-  "jsonEditor": "JSON editor"
+  "jsonEditor": "JSON editor",
+  "shortcutTitle": "Bar Scroll Gestures",
+  "shortcutsDisabled": "Bar Scroll gestures are disabled",
+  "shortcutReview": "Review shortcut conflicts",
+  "shortcutChecking": "Checking Hyprland shortcuts…",
+  "shortcutCheckFailed": "The Hyprland shortcut list could not be checked. You can cancel or save this change anyway.",
+  "shortcutConflictDetail": "These Hyprland shortcuts use the same input. An existing shortcut may also run or prevent Bar Scroll from receiving the scroll.",
+  "shortcutSaveAnyway": "Save anyway",
+  "shortcutAnyModifiers": "Any modifiers",
+  "shortcutSubmap": "Submap: %1",
+  "mouse_up": "Scroll up",
+  "mouse_down": "Scroll down",
+  "mouse_left": "Scroll left",
+  "mouse_right": "Scroll right"
 }

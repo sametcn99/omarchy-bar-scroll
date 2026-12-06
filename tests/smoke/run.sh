@@ -49,6 +49,7 @@ package.path = os.getenv("OMARCHY_PATH") .. "/?.lua;" .. package.path
 o = { bind_expressions = {} }
 require("default.hypr.helpers")
 o.workspaces = require("default.hypr.monitor-workspaces")
+o.bind("CTRL + mouse_up", "Fixture scroll conflict", "true")
 HYPRLAND
 
 protocol="https://raw.githubusercontent.com/swaywm/wlroots/0855cdacb2eeeff35849e2e9c4db0aa996d78d10/protocol/wlr-virtual-pointer-unstable-v1.xml"

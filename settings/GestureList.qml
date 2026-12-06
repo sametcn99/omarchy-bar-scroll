@@ -10,6 +10,8 @@ Controls.ScrollView {
 
     required property var controller
     required property var strings
+    required property var bindings
+    property bool readOnly: false
     contentWidth: availableWidth
     clip: true
 
@@ -19,6 +21,7 @@ Controls.ScrollView {
 
         RowLayout {
             Layout.fillWidth: true
+            visible: !list.readOnly
 
             Text {
                 Layout.fillWidth: true
@@ -34,14 +37,14 @@ Controls.ScrollView {
                 text: list.strings.t("add")
                 focusable: true
                 active: true
-                enabled: list.controller.draft.bindings.length < Bindings.maxBindings
+                enabled: list.bindings.length < Bindings.maxBindings
                 onClicked: list.controller.openGesture(-1)
             }
         }
 
         Text {
             Layout.fillWidth: true
-            visible: list.controller.draft.bindings.length === 0
+            visible: list.bindings.length === 0
             text: list.strings.t("none")
             textFormat: Text.PlainText
             color: Commons.Color.popups.text
@@ -50,7 +53,7 @@ Controls.ScrollView {
         }
 
         Repeater {
-            model: list.controller.draft.bindings
+            model: list.bindings
 
             ColumnLayout {
                 id: entry
@@ -63,6 +66,7 @@ Controls.ScrollView {
 
                 Ui.Button {
                     Layout.fillWidth: true
+                    visible: !list.readOnly
                     text: list.controller.gestureName(entry.modelData)
                     tooltipText: list.strings.t("edit")
                     leftAlign: true
@@ -73,7 +77,19 @@ Controls.ScrollView {
 
                 Text {
                     Layout.fillWidth: true
-                    Layout.leftMargin: Commons.Style.spacing.controlPaddingX
+                    visible: list.readOnly
+                    text: list.controller.gestureName(entry.modelData)
+                    textFormat: Text.PlainText
+                    color: Commons.Color.popups.text
+                    font.family: Commons.Style.font.family
+                    font.pixelSize: Commons.Style.font.body
+                    font.bold: true
+                    wrapMode: Text.Wrap
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: list.readOnly ? 0 : Commons.Style.spacing.controlPaddingX
                     visible: entry.details !== ""
                     text: entry.details
                     textFormat: Text.PlainText
@@ -87,6 +103,7 @@ Controls.ScrollView {
 
         Text {
             Layout.topMargin: Commons.Style.space(8)
+            visible: !list.readOnly
             text: list.strings.t("general")
             textFormat: Text.PlainText
             color: Commons.Color.popups.text
@@ -97,6 +114,7 @@ Controls.ScrollView {
 
         Ui.Toggle {
             Layout.fillWidth: true
+            visible: !list.readOnly
             label: list.strings.t("enabled")
             checked: list.controller.draft.enabled
             onClicked: list.controller.setOption("enabled", !checked)
@@ -104,6 +122,7 @@ Controls.ScrollView {
 
         Ui.Dropdown {
             Layout.fillWidth: true
+            visible: !list.readOnly
             label: list.strings.t("scope")
             options: list.controller.choices(Bindings.scopes)
             value: list.controller.draft.scope
@@ -120,6 +139,7 @@ Controls.ScrollView {
             Ui.Toggle {
                 required property var modelData
                 Layout.fillWidth: true
+                visible: !list.readOnly
                 label: list.strings.t(modelData.label)
                 checked: list.controller.draft[modelData.field]
                 onClicked: list.controller.setOption(modelData.field, !checked)

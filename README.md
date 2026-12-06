@@ -10,7 +10,7 @@ Assign actions to mouse-wheel gestures on the built-in Omarchy bar. The default 
 
 Bar Scroll targets the built-in bar in **Omarchy 4.6.0** with Quickshell 0.3.2.
 
-Install the plugin and add **Bar Scroll Settings** under **Setup → Plugins** in one step.
+Install the plugin and add its Omarchy menu shortcuts in one step.
 
 ```sh
 omarchy plugin add https://github.com/sametcn99/omarchy-bar-scroll.git --enable &&
@@ -23,7 +23,7 @@ If the plugin is already installed, run the menu script on its own. For an older
 ~/.config/omarchy/plugins/sametcn99.bar-scroll/scripts/install-menu.py
 ```
 
-The script adds the shortcut to `~/.config/omarchy/extensions/omarchy-menu.jsonc`, keeps existing items and comments, and backs up the existing menu file. Running it again keeps the same shortcut. Open **Super + Space → Setup → Plugins → Bar Scroll Settings**, or call the panel directly.
+The script adds **Setup → Plugins → Bar Scroll Settings** and **Learn → Bar Scroll Gestures** to `~/.config/omarchy/extensions/omarchy-menu.jsonc`. It keeps existing items and comments, and backs up the menu file when it changes. Rerun the script after updating to add any missing shortcut. Open the Omarchy menu with **Super + Space**, or call the settings panel directly.
 
 ```sh
 omarchy-shell shell summon sametcn99.bar-scroll '{}'
@@ -36,6 +36,10 @@ Use the same summon command in an optional Hyprland keybinding. The plugin has n
 ## Settings
 
 Select **Add gesture** or choose a saved gesture to open its editor. **Save gesture** applies the change and returns to the list. **Back**, **Cancel**, and **Esc** discard the uncommitted gesture edit.
+
+**Learn → Bar Scroll Gestures** shows the current gesture list next to Omarchy’s **Keybindings** menu entry. It reads the active settings, so additions, edits, and removals appear automatically.
+
+When you save a new or edited gesture, Bar Scroll checks Hyprland’s live shortcut list for the same wheel direction and modifier keys. It shows matching system shortcuts before writing the change. Choose **Cancel** to return to the editor or **Save anyway** to keep your gesture. A system shortcut may still intercept that scroll. The **Edit JSON** panel also checks new or changed gestures when you save.
 
 ![Bar Scroll gesture editor with a Shift and vertical wheel gesture for screen brightness](docs/screenshots/gesture-editor.png)
 
@@ -67,17 +71,17 @@ Run the Omarchy removal command in a terminal and confirm the prompt. Your saved
 omarchy plugin remove sametcn99.bar-scroll
 ```
 
-If you installed the menu shortcut, open `~/.config/omarchy/extensions/omarchy-menu.jsonc` and remove the entire `setup.plugin.bar-scroll-settings` entry. Adjust its separating comma as needed and keep the other entries. If the installer created the file and the shortcut is its only entry, you can delete the file.
+If you ran the menu installer, open `~/.config/omarchy/extensions/omarchy-menu.jsonc` and remove the entire `setup.plugin.bar-scroll-settings` and `learn.bar-scroll-gestures` entries that are present. Adjust their separating commas as needed and keep the other entries. If the installer created the file and it contains only Bar Scroll shortcuts, you can delete the file.
 
 ### Remove settings and leftover files
 
-After uninstalling and removing the menu shortcut, permanently delete your saved gestures.
+After uninstalling and removing the menu shortcuts, permanently delete your saved gestures.
 
 ```sh
 rm -f -- "$HOME/.config/omarchy/bar-scroll.json"
 ```
 
-- If the menu installer created a backup, it printed the path under `~/.config/omarchy/extensions/` with a name matching `omarchy-menu.jsonc.*.bak`. Check and delete the specific backup from Bar Scroll’s installer when you no longer need it.
+- If the menu installer created a backup, check the path it printed and delete the specific backup when you no longer need it. For a standard menu file, its name matches `omarchy-menu.jsonc.*.bak`.
 - If you installed the files manually without Git, Omarchy may report a backup directory under `~/.config/omarchy/plugins/` named `.sametcn99.bar-scroll.bak.*`. Delete the directory reported by the removal command.
 - If you added a Hyprland keybinding for Bar Scroll, remove the binding you added from your Hyprland configuration.
 

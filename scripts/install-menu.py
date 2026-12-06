@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Add the Bar Scroll settings shortcut to the user's Omarchy menu."""
+"""Add Bar Scroll settings and gesture shortcuts to the user's Omarchy menu."""
 
 import argparse
 import json
@@ -10,10 +10,18 @@ import tempfile
 from pathlib import Path
 
 ENTRY_ID = "setup.plugin.bar-scroll-settings"
-ENTRY = {
-    "label": "Bar Scroll Settings",
-    "description": "Configure mouse-wheel gestures",
-    "action": "omarchy-shell shell summon sametcn99.bar-scroll '{}'",
+GESTURES_ID = "learn.bar-scroll-gestures"
+ENTRIES = {
+    ENTRY_ID: {
+        "label": "Bar Scroll Settings",
+        "description": "Configure mouse-wheel gestures",
+        "action": "omarchy-shell shell summon sametcn99.bar-scroll '{}'",
+    },
+    GESTURES_ID: {
+        "label": "Bar Scroll Gestures",
+        "description": "See the current mouse-wheel shortcuts for the bar",
+        "action": "omarchy-shell shell summon sametcn99.bar-scroll '{\"view\":\"shortcuts\"}'",
+    },
 }
 
 COMMENTS = re.compile(r"^[ \t]*//[^\r\n]*", re.MULTILINE)
@@ -32,10 +40,9 @@ def add_entry(text):
         lambda match: " " if match.group() == "," else match.group(), without_comments
     )
     newline = "\r\n" if "\r\n" in text else "\n"
-    rendered = json.dumps({ENTRY_ID: ENTRY}, indent=2)
-
     if not clean.strip():
         prefix = newline if text and not text.endswith("\n") else ""
+        rendered = json.dumps(ENTRIES, indent=2)
         return text + prefix + rendered.replace("\n", newline) + newline
 
     decoder = json.JSONDecoder(parse_constant=invalid_constant)
@@ -60,11 +67,17 @@ def add_entry(text):
                 break
             offset += 1
 
-    if ENTRY_ID in entries:
-        existing = entries[ENTRY_ID]
-        if isinstance(existing, dict) and (existing.get("action") or existing.get("target")):
-            return text
-        raise ValueError(f"Menu ID {ENTRY_ID} is already in use")
+    missing = {}
+    for entry_id, entry in ENTRIES.items():
+        if entry_id not in entries:
+            missing[entry_id] = entry
+            continue
+        existing = entries[entry_id]
+        if not isinstance(existing, dict) or not (existing.get("action") or existing.get("target")):
+            raise ValueError(f"Menu ID {entry_id} is already in use")
+    if not missing:
+        return text
+    rendered = json.dumps(missing, indent=2)
 
     # Append ahead of the closing brace without relocating existing comments.
     meaningful_end = len(without_comments[:close].rstrip())
@@ -128,15 +141,15 @@ def main():
     try:
         installed, backup = install(path)
     except (OSError, ValueError) as error:
-        print(f"Could not add Bar Scroll Settings to {path}: {error}", file=sys.stderr)
+        print(f"Could not add Bar Scroll shortcuts to {path}: {error}", file=sys.stderr)
         return 1
 
     if backup:
         print(f"Saved a copy of the previous menu at {backup}")
     if installed:
-        print("Added Setup → Plugins → Bar Scroll Settings")
+        print("Bar Scroll shortcuts are ready under Setup → Plugins and Learn.")
     else:
-        print("Bar Scroll Settings already exists in the menu.")
+        print("Bar Scroll shortcuts already exist in the menu.")
     return 0
 
 

@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const bindings = require("../core/Bindings");
 const gestures = require("../core/Gestures");
+const shortcuts = require("../core/ShortcutConflicts");
 const { commandFor } = require("../core/Commands");
 
 const defaultGesture = bindings.defaults().bindings[0].gesture;
@@ -15,6 +16,38 @@ function configWith(rules) {
     }));
     return bindings.validate(config);
 }
+
+test("Hyprland wheel conflicts respect direction, reverse scrolling, and modifier flags", () => {
+    const listing = [
+        "bind\n\tmodmask: 1\n\tkey: SHIFT + mouse_up\n\tdescription: System wheel up",
+        "bind\n\tmodmask: 4\n\tkey: mouse_down\n\tdescription: Unrelated modifier",
+        "bind\n\tflags: non_consuming, ignore_mods\n\tmodmask: 64\n\tkey: mouse_down\n\tsubmap: resize",
+        "bind\n\tmodmask: 1\n\tkey: mouse_right",
+        "bind\n\tmodmask: 1\n\tkey: XF86AudioRaiseVolume"
+    ].join("\n\n");
+    const records = shortcuts.parseBinds(listing);
+    const shiftUp = { ...defaultGesture, modifiers: ["shift"], direction: "positive" };
+    const conflicts = (gesture, reverse = false) => shortcuts.findConflicts(records, [gesture], reverse);
+
+    assert.equal(records.length, 4);
+    assert.deepEqual(conflicts(shiftUp).map(bind => bind.description), ["System wheel up"]);
+    assert.deepEqual(conflicts(shiftUp, true).map(bind => bind.submap), ["resize"]);
+    assert.deepEqual(conflicts({ ...shiftUp, direction: "both" }).map(bind => bind.key), ["mouse_up", "mouse_down"]);
+    assert.deepEqual(conflicts({ ...shiftUp, axis: "horizontal" }).map(bind => bind.key), ["mouse_right"]);
+    assert.deepEqual(conflicts({ ...shiftUp, axis: "horizontal" }, true), []);
+    assert.deepEqual(shortcuts.modifiersForMask(77), ["SHIFT", "CTRL", "ALT", "SUPER"]);
+    assert.deepEqual(shortcuts.parseBinds(""), []);
+    assert.throws(() => shortcuts.parseBinds("Hyprland socket error"), /Unexpected/);
+});
+
+test("gesture updates check edited bindings and one-way reversal without checking removals", () => {
+    const original = configWith([[{}], [{ modifiers: ["shift"], direction: "positive" }]]);
+    const updated = configWith([[{}, { type: "volume", step: 10 }], [{ modifiers: ["alt"], axis: "horizontal" }]]);
+    assert.deepEqual(shortcuts.changedGestures(original, updated), updated.bindings.map(binding => binding.gesture));
+    assert.deepEqual(shortcuts.changedGestures(original, { ...original, bindings: [] }), []);
+    assert.deepEqual(shortcuts.changedGestures(original, { ...original, reverseScroll: true }),
+        [original.bindings[1].gesture]);
+});
 
 test("version one defaults round-trip and prior optional fields are filled", () => {
     const defaults = bindings.defaults();

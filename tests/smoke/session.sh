@@ -146,6 +146,7 @@ menu_installer="$HOME/.config/omarchy/plugins/$plugin/scripts/install-menu.py"
 "$menu_installer"
 menu_config="$HOME/.config/omarchy/extensions/omarchy-menu.jsonc"
 test "$(grep -Fc '"setup.plugin.bar-scroll-settings"' "$menu_config")" -eq 1
+test "$(grep -Fc '"learn.bar-scroll-gestures"' "$menu_config")" -eq 1
 grep -Fq '// Keep this existing menu entry during installation.' "$menu_config"
 menu_shortcut_opens() {
     omarchy menu summon setup.plugin.bar-scroll-settings >/dev/null && window_shown
@@ -156,7 +157,12 @@ if [[ -n ${BAR_SCROLL_SCREENSHOT:-} ]]; then
     grim "$BAR_SCROLL_TEST_DIR/settings.png"
 fi
 omarchy-shell shell hide "$plugin"
-printf 'PASS direct IPC and the installed native menu shortcut\n'
+learn_shortcut_opens() {
+    omarchy menu summon learn.bar-scroll-gestures >/dev/null && window_shown
+}
+await learn_shortcut_opens
+omarchy-shell shell hide "$plugin"
+printf 'PASS direct IPC and both installed native menu shortcuts\n'
 
 set_config fallback vertical
 point_fixture vertical
@@ -217,8 +223,15 @@ window_shown
 jq -e '.bindings | length == 1' "$config" >/dev/null
 
 wtype -k Tab -k Tab -k Return -s 120 -M ctrl -k s -m ctrl
+sleep 0.4
+jq -e '.bindings | length == 1' "$config" >/dev/null
+if [[ -n ${BAR_SCROLL_SCREENSHOT:-} ]]; then
+    grim "$BAR_SCROLL_TEST_DIR/conflict.png"
+fi
+wtype -k Escape -s 120 -M ctrl -k s -m ctrl -s 400 -k Tab -k Return
 gesture_added() { jq -e '.bindings | length == 2 and .[1].gesture.modifiers == ["ctrl"]' "$config" >/dev/null; }
 await gesture_added
+printf 'PASS a matching Hyprland shortcut requires confirmation before saving\n'
 
 # Save returned focus to the overview title. The first gesture sits after Close and Add.
 wtype -k Tab -k Tab -k Tab -k Return -s 120 -k Tab -k Tab -k Tab -k space -M ctrl -k s -m ctrl
@@ -237,6 +250,32 @@ gesture_removed() {
 await gesture_removed
 omarchy-shell shell hide "$plugin"
 printf 'PASS separate gesture screens add, edit, cancel, and remove gestures\n'
+
+omarchy-shell shell summon "$plugin" '{"view":"json"}'
+await window_shown
+sleep 0.25
+updated=$(jq -c '.bindings[0].gesture.modifiers = ["ctrl"]' "$config")
+wtype -M ctrl -k a -m ctrl "$updated" -M ctrl -k s -m ctrl
+sleep 0.4
+gesture_removed
+wtype -k Escape -s 120 -M ctrl -k s -m ctrl -s 400 -k Tab -k Return
+json_gesture_saved() { jq -e '.bindings[0].gesture.modifiers == ["ctrl"]' "$config" >/dev/null; }
+await json_gesture_saved
+omarchy-shell shell hide "$plugin"
+printf 'PASS saving changed gestures from the JSON editor checks for conflicts\n'
+
+await learn_shortcut_opens
+if [[ -n ${BAR_SCROLL_SCREENSHOT:-} ]]; then
+    sleep 0.5
+    grim "$BAR_SCROLL_TEST_DIR/shortcuts-before.png"
+fi
+jq '.bindings[0].gesture.modifiers = ["shift"]' "$config" > "$config.tmp"
+write_config
+if [[ -n ${BAR_SCROLL_SCREENSHOT:-} ]]; then
+    sleep 0.5
+    grim "$BAR_SCROLL_TEST_DIR/shortcuts-after.png"
+fi
+omarchy-shell shell hide "$plugin"
 
 workspace_number() { hyprctl -j activeworkspace | jq -r '.id'; }
 initial_workspace=$(workspace_number)
