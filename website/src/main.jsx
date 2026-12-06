@@ -14,7 +14,7 @@ const releaseTag = 'v' + manifest.version;
 const screenshots = [gestureList, gestureEditor, jsonEditor];
 const sectionIds = ['features', 'screenshots', 'install', 'uninstall'];
 const commands = [
-  `omarchy plugin add ${repository}.git --enable &&\n  ~/.config/omarchy/plugins/${manifest.id}/scripts/install-menu.py`,
+  `omarchy plugin add ${repository}.git --enable`,
   `omarchy-shell shell summon ${manifest.id} '{}'`,
   `omarchy plugin update ${manifest.id}`,
 ];
@@ -92,6 +92,7 @@ function App() {
           <div className="install-intro">
             <h2>{text.install.title}</h2>
             <p>{text.install.requirement}</p>
+            <p>{text.install.menuNote} <a href={`${repository}#add-the-menu-shortcuts`}>{text.install.menuLink}</a>.</p>
           </div>
           <ol className="install-steps">
             {text.install.items.map((item, index) => (

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.4
+
+- Prevent the menu installer from overwriting an existing Omarchy menu file, including one created while the installer is running.
+- Document how to add both shortcuts to an existing menu.
+
 ## 1.0.3
 
 - Navigate settings, gesture forms, the JSON editor, and confirmation screens with the arrow keys. Move vertically between rows and horizontally across a row. Long lists scroll to keep the focused control visible.

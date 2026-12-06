@@ -16,13 +16,36 @@ Install and enable the plugin.
 omarchy plugin add https://github.com/sametcn99/omarchy-bar-scroll.git --enable
 ```
 
-To add the optional Omarchy menu shortcuts, run the menu installer with Python 3 available. For an older checkout, run `omarchy plugin update sametcn99.bar-scroll` first.
+### Add the menu shortcuts
+
+If `~/.config/omarchy/extensions/omarchy-menu.jsonc` is missing, you can create it with both shortcuts by running the optional installer with Python 3 available. For an older checkout, run `omarchy plugin update sametcn99.bar-scroll` first.
 
 ```sh
 ~/.config/omarchy/plugins/sametcn99.bar-scroll/scripts/install-menu.py
 ```
 
-The script adds **Setup → Plugins → Bar Scroll Settings** and **Learn → Bar Scroll Gestures** to `~/.config/omarchy/extensions/omarchy-menu.jsonc`. It keeps existing items and comments, and backs up the menu file when it changes. Rerun the script after updating to add any missing shortcut. Open the Omarchy menu with **Super + Space**, or call the settings panel directly.
+If the file already exists, add only the missing entries from the example inside its outer braces. If the file uses an `"items"` object, add them inside that object. Keep existing entries and comments, and separate entries with commas. Omarchy's default user menu file already includes a commented example.
+
+```json
+{
+  "setup.plugin.bar-scroll-settings": {
+    "label": "Bar Scroll Settings",
+    "description": "Configure mouse-wheel gestures",
+    "action": "omarchy-shell shell summon sametcn99.bar-scroll '{}'"
+  },
+  "learn.bar-scroll-gestures": {
+    "label": "Bar Scroll Gestures",
+    "description": "See the current mouse-wheel shortcuts for the bar",
+    "action": "omarchy-shell shell summon sametcn99.bar-scroll '{\"view\":\"shortcuts\"}'"
+  }
+}
+```
+
+If your extension file is empty or contains only comments, paste the whole object after any comments.
+
+### Open the settings panel
+
+Press **Super + Space** and choose **Setup → Plugins → Bar Scroll Settings** if you added the menu shortcut, or open the panel directly.
 
 ```sh
 omarchy-shell shell summon sametcn99.bar-scroll '{}'
@@ -72,7 +95,7 @@ Run the Omarchy removal command in a terminal and confirm the prompt. Your saved
 omarchy plugin remove sametcn99.bar-scroll
 ```
 
-If you ran the menu installer, open `~/.config/omarchy/extensions/omarchy-menu.jsonc` and remove the entire `setup.plugin.bar-scroll-settings` and `learn.bar-scroll-gestures` entries that are present. Adjust their separating commas as needed and keep the other entries. If the installer created the file and it contains only Bar Scroll shortcuts, you can delete the file.
+If you added the menu shortcuts, open `~/.config/omarchy/extensions/omarchy-menu.jsonc` and remove the Bar Scroll entries you added under `setup.plugin.bar-scroll-settings` and `learn.bar-scroll-gestures`. Adjust their separating commas as needed and keep the other entries. If the installer created the file and it contains only Bar Scroll shortcuts, you can delete the file.
 
 ### Remove settings and leftover files
 
@@ -82,7 +105,7 @@ After uninstalling and removing the menu shortcuts, permanently delete your save
 rm -f -- "$HOME/.config/omarchy/bar-scroll.json"
 ```
 
-- If the menu installer created a backup, check the path it printed and delete the specific backup when you no longer need it. For a standard menu file, its name matches `omarchy-menu.jsonc.*.bak`.
+- Older menu installers may have created a backup named `omarchy-menu.jsonc.*.bak`. Delete a specific backup once you no longer need it.
 - If you installed the files manually without Git, Omarchy may report a backup directory under `~/.config/omarchy/plugins/` named `.sametcn99.bar-scroll.bak.*`. Delete the directory reported by the removal command.
 - If you added a Hyprland keybinding for Bar Scroll, remove the binding you added from your Hyprland configuration.
 

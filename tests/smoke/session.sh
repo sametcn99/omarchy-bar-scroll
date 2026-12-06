@@ -148,12 +148,15 @@ omarchy-shell shell summon "$plugin" '{}'
 await window_shown
 omarchy-shell shell hide "$plugin"
 menu_installer="$HOME/.config/omarchy/plugins/$plugin/scripts/install-menu.py"
-"$menu_installer"
-"$menu_installer"
 menu_config="$HOME/.config/omarchy/extensions/omarchy-menu.jsonc"
+cp -- "$menu_config" "$BAR_SCROLL_TEST_DIR/existing-menu.jsonc"
+"$menu_installer"
+cmp -- "$menu_config" "$BAR_SCROLL_TEST_DIR/existing-menu.jsonc"
+mv -- "$menu_config" "$BAR_SCROLL_TEST_DIR/menu-fixture.jsonc"
+"$menu_installer"
+"$menu_installer"
 test "$(grep -Fc '"setup.plugin.bar-scroll-settings"' "$menu_config")" -eq 1
 test "$(grep -Fc '"learn.bar-scroll-gestures"' "$menu_config")" -eq 1
-grep -Fq '// Keep this existing menu entry during installation.' "$menu_config"
 menu_shortcut_opens() {
     omarchy menu summon setup.plugin.bar-scroll-settings >/dev/null && window_shown
 }
@@ -168,7 +171,7 @@ learn_shortcut_opens() {
 }
 await learn_shortcut_opens
 omarchy-shell shell hide "$plugin"
-printf 'PASS direct IPC and both installed native menu shortcuts\n'
+printf 'PASS direct IPC, existing menu preservation, and both native menu shortcuts\n'
 
 set_config fallback vertical
 point_fixture vertical
