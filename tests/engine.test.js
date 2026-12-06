@@ -1,0 +1,96 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const bindings = require("../core/Bindings");
+const gestures = require("../core/Gestures");
+const { commandFor } = require("../core/Commands");
+
+const defaultGesture = bindings.defaults().bindings[0].gesture;
+const volume = { type: "volume", step: 5 };
+const input = { axis: "vertical", direction: "positive", modifiers: [], region: "left", monitor: "DP-1" };
+
+function configWith(rules) {
+    const config = bindings.defaults();
+    config.bindings = rules.map(([gesture, action = volume]) => ({
+        gesture: Object.assign({}, defaultGesture, gesture), action
+    }));
+    return bindings.validate(config);
+}
+
+test("version one defaults round-trip and prior optional fields are filled", () => {
+    const defaults = bindings.defaults();
+    assert.deepEqual(bindings.parse(JSON.stringify(defaults)), defaults);
+    delete defaults.touchpad;
+    delete defaults.bindings[0].gesture.direction;
+    assert.deepEqual(bindings.validate(defaults), bindings.defaults());
+});
+
+test("duplicate gestures are rejected after modifier normalization", () => {
+    assert.throws(() => configWith([
+        [{ modifiers: ["ctrl", "shift"] }],
+        [{ modifiers: ["shift", "ctrl"] }]
+    ]), /same gesture/);
+});
+
+test("exact modifiers and device-independent selector priority", () => {
+    const config = configWith([
+        [{}],
+        [{ direction: "positive" }],
+        [{ region: "left" }],
+        [{ monitor: "DP-1" }],
+        [{ monitor: "DP-1", region: "left", direction: "positive" }],
+        [{ modifiers: ["ctrl"] }]
+    ]);
+    assert.equal(bindings.match(config, input).index, 4);
+    assert.equal(bindings.match(config, { ...input, monitor: "HDMI-A-1" }).index, 2);
+    assert.equal(bindings.match(config, { ...input, region: "center", monitor: "HDMI-A-1" }).index, 1);
+    assert.equal(bindings.match(config, { ...input, modifiers: ["ctrl"] }).index, 5);
+    assert.equal(bindings.match(config, { ...input, modifiers: ["ctrl", "shift"] }), null);
+});
+
+test("disabled commands fall through, and argument vectors stay literal", () => {
+    const cmd = { type: "command", positive: ["echo", "'a b' & `c`"] };
+    const config = configWith([[{}, volume], [{ direction: "positive" }, cmd]]);
+    assert.equal(bindings.match(config, input).action.type, "volume");
+    config.allowCommands = true;
+    const action = bindings.match(config, input).action;
+    assert.deepEqual(commandFor(action, "positive", 1, "DP-1"), cmd.positive);
+    config.enabled = false;
+    assert.equal(bindings.match(config, input), null);
+});
+
+test("bad JSON and out-of-range values are rejected", () => {
+    assert.throws(() => bindings.parse("["), SyntaxError);
+    assert.throws(() => bindings.parse(" ".repeat(65537)), /64 KiB/);
+    assert.throws(() => configWith([[{}, { type: "volume", step: 300 }]]), /1 to 20/);
+    assert.throws(() => configWith([[{ monitor: "../bad" }]]), /connector/);
+    assert.throws(() => configWith([[{ direction: "positive" }, { type: "command", positive: [""] }]]), /program/);
+});
+
+test("all 32 visual editor defaults are unique", () => {
+    const rules = [];
+    for (let i = 0; i < bindings.maxBindings; i++)
+        rules.push(bindings.newBinding(rules));
+    assert.equal(bindings.validate({ ...bindings.defaults(), bindings: rules }).bindings.length, 32);
+    assert.equal(bindings.newBinding(rules), null);
+});
+
+test("smooth deltas accumulate without crossing axis, direction, or expiration", () => {
+    const sample = gestures.sample({ x: 0, y: 20 }, { x: 1, y: 18 }, true, false);
+    assert.deepEqual(sample, { axis: "vertical", direction: "positive", delta: 18, unit: 35 });
+    const first = gestures.collect(null, sample, "a", 10);
+    assert.equal(first.steps, 0);
+    assert.equal(gestures.collect(first.rest, sample, "a", 15).steps, 1);
+    assert.equal(gestures.collect(first.rest, sample, "b", 15).steps, 0);
+    assert.equal(gestures.collect(first.rest, sample, "a", 300).steps, 0);
+    assert.deepEqual(gestures.sample({ x: 120, y: 0 }, { x: 0, y: 0 }, false, true),
+        { axis: "horizontal", direction: "negative", delta: 120, unit: 120 });
+    assert.equal(gestures.sample({ x: 0, y: 0 }, { x: 0, y: 0 }, false, false), null);
+});
+
+test("hardware commands use the originating monitor and bounded volume", () => {
+    assert.deepEqual(commandFor({ type: "brightness", step: 5 }, "negative", 1, "HDMI-A-1"),
+        ["omarchy", "brightness", "display", "--monitor", "HDMI-A-1", "5%-"]);
+    assert.equal(commandFor({ type: "brightness", step: 5 }, "positive", 1, ""), null);
+    assert.deepEqual(commandFor({ type: "volume", step: 20 }, "positive", 8, "HDMI-A-1"),
+        ["omarchy", "audio", "output", "volume", "+100"]);
+});

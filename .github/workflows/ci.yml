@@ -28,7 +28,16 @@ jobs:
             --output "$validator"
           printf '%s  %s\n' b6f6aba33a329a5ccd339050fbb2ce82272b791dd1f0d6a28c1837caa035b8c4 "$validator" | sha256sum --check
           bash "$validator" .
-      - name: Test wheel delivery
+      - name: Test settings and gestures
+        run: node --test tests/engine.test.js
+      - name: Parse plugin QML
+        shell: bash
+        run: |
+          set -e
+          for source in ./*.qml core/*.qml adapter/*.qml settings/*.qml; do
+            /usr/lib/qt6/bin/qmlformat --ignore-settings "$source" >/dev/null
+          done
+      - name: Test QML runtime and wheel delivery
         env:
           QT_QPA_PLATFORM: offscreen
           QT_QUICK_BACKEND: software

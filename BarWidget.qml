@@ -2,6 +2,8 @@ import QtQuick
 import qs.Ui as OmarchyUi
 import "adapter" as Adapter
 import "adapter/BarScene.js" as BarScene
+import "core/Bindings.js" as Bindings
+import "core/Gestures.js" as Gestures
 
 OmarchyUi.BarWidget {
     id: root
@@ -9,23 +11,83 @@ OmarchyUi.BarWidget {
     visible: false
 
     readonly property var slot: {
-        // Reading the attached window makes this binding run when a Loader
-        // moves the widget from the pool to its screen.
+        // Reevaluate when the native Loader moves the widget onto its screen.
         const window = root.Window.window;
         return window && !root.inTraySection ? BarScene.findSlot(root.parent) : null;
     }
     readonly property var surface: slot ? slot.window : null
     readonly property var content: surface && "dragActive" in surface && "settle" in surface
         ? surface.contentItem : null
-    readonly property string screenName: surface && surface.screen ? surface.screen.name : ""
+    readonly property string screenName: content && surface.screen ? surface.screen.name : ""
+    readonly property var service: bar && bar.shell ? bar.shell.serviceFor(moduleName) : null
+    readonly property var config: service ? service.config : null
+    readonly property bool locked: !!bar && bar.sessionLocked
+    property var registeredService: null
+    property string registeredScreen: ""
+    property var remainder: null
+
+    function synchronize() {
+        if (registeredService === service && registeredScreen === screenName)
+            return;
+        unregister();
+        if (service && screenName) {
+            service.attach(screenName);
+            registeredService = service;
+            registeredScreen = screenName;
+        }
+    }
+
+    function unregister() {
+        if (registeredService && registeredScreen)
+            registeredService.detach(registeredScreen);
+        registeredService = null;
+        registeredScreen = "";
+    }
+
+    function handle(event) {
+        const sample = Gestures.sample(event.angleDelta, event.pixelDelta, config.touchpad, config.reverseScroll);
+        if (!sample)
+            return false;
+
+        const mask = event.modifiers;
+        const keys = [];
+        if (mask & Qt.ControlModifier) keys.push("ctrl");
+        if (mask & Qt.ShiftModifier) keys.push("shift");
+        if (mask & Qt.AltModifier) keys.push("alt");
+        if (mask & Qt.MetaModifier) keys.push("super");
+
+        const along = bar.vertical ? event.y / content.height : event.x / content.width;
+        const region = along < 1 / 3 ? "left" : along < 2 / 3 ? "center" : "right";
+        const rule = Bindings.match(config, { axis: sample.axis, direction: sample.direction,
+            modifiers: keys, monitor: screenName, region });
+        if (!rule) {
+            remainder = null;
+            return false;
+        }
+
+        const key = [rule.index, sample.direction, sample.unit].join(":");
+        const result = Gestures.collect(remainder, sample, key, Date.now());
+        remainder = result.rest;
+        service.submit(rule, sample.direction, result.steps, screenName);
+        return true;
+    }
+
+    onScreenNameChanged: synchronize()
+    onServiceChanged: synchronize()
+    onConfigChanged: remainder = null
+    onLockedChanged: {
+        remainder = null;
+        if (locked && service)
+            service.discardPending();
+    }
+    Component.onDestruction: unregister()
 
     Adapter.WheelSurface {
         parent: root.content
-        suspended: !root.surface || root.surface.dragActive || root.surface.underFullscreen
-            || root.surface.settle !== ""
-        handleWheel: function(event) {
-            console.info("Bar Scroll wheel", root.screenName, event.angleDelta.x, event.angleDelta.y, event.modifiers);
-            return true;
-        }
+        scope: root.config ? root.config.scope : "empty"
+        touchpad: !!root.config && root.config.touchpad
+        suspended: !root.config || !root.config.enabled || root.locked || !root.surface
+            || root.surface.dragActive || root.surface.underFullscreen || root.surface.settle !== ""
+        handleWheel: root.handle
     }
 }

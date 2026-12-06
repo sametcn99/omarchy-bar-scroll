@@ -1,16 +1,56 @@
 # Omarchy Bar Scroll
 
-Bar Scroll adds configurable mouse-wheel gestures to the built-in Omarchy bar. It uses an invisible, zero-size bar entry to attach to each bar surface. Tested against Omarchy 4.6.0 during development.
+Assign actions to mouse-wheel gestures on the built-in Omarchy bar. The default binding adjusts volume in the empty parts of the bar. Bar Scroll adds no visible indicator and runs in the existing Omarchy shell.
 
-The current prototype logs vertical wheel events in the empty parts of the bar. The test suite also exercises widget-first and override delivery before those modes are connected to settings.
+## Install
+
+The current preview targets the built-in bar in **Omarchy 4.6.0** with Quickshell 0.3.2.
+
+```sh
+omarchy plugin add https://github.com/sametcn99/omarchy-bar-scroll.git --enable
+omarchy-shell shell summon sametcn99.bar-scroll '{}'
+```
+
+Choose a scroll area in the settings panel. **Empty bar space** reserves widget areas. **Entire bar, widgets first** handles wheel events that reach the bar without being accepted by a widget. **Entire bar, override widgets** tries your matching gesture first. The bar's normal mouse clicks and drags are still delivered.
+
+To open settings from **Setup → Plugins**, add this entry to the object in `~/.config/omarchy/extensions/omarchy-menu.jsonc`:
+
+```json
+{
+  "setup.plugin.bar-scroll-settings": {
+    "label": "Bar Scroll Settings",
+    "description": "Configure mouse-wheel gestures",
+    "action": "omarchy-shell shell summon sametcn99.bar-scroll '{}'"
+  }
+}
+```
+
+Use the same summon command in an optional Hyprland keybinding. The plugin has no default keybinding.
+
+## Settings
+
+Use the panel to add, edit, and remove bindings. The settings file is `$XDG_CONFIG_HOME/omarchy/bar-scroll.json` (by default `~/.config/omarchy/bar-scroll.json`). Changes take effect after validation. A malformed update leaves the last valid settings active. If the first load is malformed, gestures wait for a valid file.
+
+Bindings match the selected axis and the exact set of modifiers. A screen-specific match outranks a region-specific match, which outranks a direction-specific match. The three regions divide the bar's long edge into thirds. Monitor names are the names shown by `hyprctl monitors`.
+
+The panel supports volume, screen brightness, workspace switching, MPRIS media track switching, and configured programs. Brightness and workspace actions target the screen where the gesture occurred. Desktop shortcuts that Hyprland consumes before delivery take precedence.
+
+Configured programs require **Allow configured programs to run**. In **Edit JSON**, set each direction to an array with the executable followed by its arguments. For example, `"positive": ["playerctl", "next"]`. Arguments are passed directly to the program.
+
+Check the attachment and action status from the terminal:
+
+```sh
+omarchy-shell sametcn99.bar-scroll status
+```
+
+Turn gestures off in the panel or remove the plugin with `omarchy plugin remove sametcn99.bar-scroll`. Remove the optional menu entry if you added it. The settings file stays available for reinstalling.
 
 ## Development
 
-Validate the manifest and exercise wheel delivery using Qt Quick Test.
-
 ```sh
 omarchy plugin validate .
+node --test tests/engine.test.js
 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software /usr/lib/qt6/bin/qmltestrunner -input tests
 ```
 
-The adapter observes the built-in bar's visual scene structure. Keep host-specific checks in the adapter and validate them with each Omarchy release before expanding the compatibility statement.
+`adapter/` owns the built-in bar's visual scene integration. `core/` owns config validation, wheel normalization, and action scheduling. The panel and adapter share the plugin's own service. Recheck the native scene integration when adding support for another Omarchy release.
