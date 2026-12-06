@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.3
+
+- Navigate the gesture editor, general settings, and JSON editor with **Tab** and **Shift+Tab**. Long lists scroll to keep the focused control visible.
+- Open dropdowns with **Enter** or **Space**, move through options with the arrow keys, and close the dropdown with **Esc** before leaving the form.
+- Start deletion and shortcut conflict confirmations on **Cancel**. Restore focus to the edited field or gesture after cancelling or saving.
+- Let users tab out of the JSON editor and discard invalid edits explicitly. Add keyboard regression coverage for form fields, confirmations, and long lists.
+
 ## 1.0.2
 
 - Show saved gestures under **Learn → Bar Scroll Gestures** in the Omarchy menu. The list updates as gestures are added, edited, or removed.
