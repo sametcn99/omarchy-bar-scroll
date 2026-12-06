@@ -17,53 +17,9 @@ Controls.ScrollView {
         width: form.availableWidth
         spacing: Commons.Style.space(8)
 
-        Ui.Toggle {
-            Layout.fillWidth: true
-            label: strings.t("enabled")
-            checked: form.controller.draft.enabled
-            onClicked: form.controller.setOption("enabled", !checked)
-        }
-
-        Ui.Dropdown {
-            Layout.fillWidth: true
-            label: strings.t("scope")
-            options: form.controller.choices(Bindings.scopes)
-            value: form.controller.draft.scope
-            onChanged: function(value) { form.controller.setOption("scope", value); }
-        }
-
-        GridLayout {
-            id: bindingSelector
-            Layout.fillWidth: true
-            columns: form.availableWidth >= Commons.Style.space(475) ? 3 : 2
-
-            Ui.Dropdown {
-                Layout.fillWidth: true
-                Layout.columnSpan: bindingSelector.columns === 2 ? 2 : 1
-                label: strings.t("binding")
-                options: form.controller.draft.bindings.length ? form.controller.draft.bindings.map((rule, index) => ({
-                    value: String(index), label: form.controller.gestureName(rule) })) : [strings.t("none")]
-                value: form.controller.draft.bindings.length ? String(form.controller.selected) : strings.t("none")
-                enabled: form.controller.draft.bindings.length > 0
-                onChanged: function(value) { form.controller.selected = Number(value); }
-            }
-            Ui.Button {
-                text: strings.t("add")
-                focusable: true
-                enabled: form.controller.draft.bindings.length < Bindings.maxBindings
-                onClicked: form.controller.addBinding()
-            }
-            Ui.Button {
-                text: strings.t("remove")
-                enabled: !!form.controller.binding
-                focusable: true
-                onClicked: form.controller.removeBinding()
-            }
-        }
-
         ColumnLayout {
             Layout.fillWidth: true
-            visible: !!form.controller.binding
+            visible: !!form.controller.editingBinding
 
             Text {
                 text: strings.t("modifiers")
@@ -83,7 +39,7 @@ Controls.ScrollView {
                     Ui.Button {
                         required property string modelData
                         text: modelData.toUpperCase()
-                        selected: form.controller.binding ? form.controller.binding.gesture.modifiers.includes(modelData) : false
+                        selected: form.controller.editingBinding ? form.controller.editingBinding.gesture.modifiers.includes(modelData) : false
                         focusable: true
                         bordered: true
                         onClicked: form.controller.toggleModifier(modelData)
@@ -95,14 +51,14 @@ Controls.ScrollView {
         GridLayout {
             Layout.fillWidth: true
             columns: form.availableWidth >= Commons.Style.space(380) ? 2 : 1
-            visible: !!form.controller.binding
+            visible: !!form.controller.editingBinding
 
             Repeater {
                 model: [
                     { field: "axis", label: "axis", options: Bindings.axes },
                     { field: "direction", label: "direction", options: Bindings.directions },
                     { field: "region", label: "region", options: Bindings.regions },
-                    { field: "monitor", label: "monitor", options: Array.from(new Set(["any", form.controller.binding ? form.controller.binding.gesture.monitor : "any"]
+                    { field: "monitor", label: "monitor", options: Array.from(new Set(["any", form.controller.editingBinding ? form.controller.editingBinding.gesture.monitor : "any"]
                         .concat(form.controller.service ? Object.keys(form.controller.service.screens).sort() : []))) }
                 ]
 
@@ -112,7 +68,7 @@ Controls.ScrollView {
                     label: strings.t(modelData.label)
                     options: modelData.options.map(value => ({
                         value, label: modelData.field === "monitor" && value !== "any" ? value : strings.t(value) }))
-                    value: form.controller.binding ? form.controller.binding.gesture[modelData.field] : ""
+                    value: form.controller.editingBinding ? form.controller.editingBinding.gesture[modelData.field] : ""
                     onChanged: function(value) { form.controller.updateGesture(modelData.field, value); }
                 }
             }
@@ -121,16 +77,16 @@ Controls.ScrollView {
                 Layout.fillWidth: true
                 label: strings.t("action")
                 options: form.controller.choices(Bindings.actionTypes)
-                value: form.controller.binding ? form.controller.binding.action.type : ""
+                value: form.controller.editingBinding ? form.controller.editingBinding.action.type : ""
                 onChanged: function(value) { form.controller.updateAction(value); }
             }
 
             ColumnLayout {
                 Layout.fillWidth: true
-                visible: !!form.controller.binding && form.controller.binding.action.step !== undefined
+                visible: !!form.controller.editingBinding && form.controller.editingBinding.action.step !== undefined
 
                 Text {
-                    text: strings.t(form.controller.binding && form.controller.binding.action.type === "media-seek" ? "seconds" : "step")
+                    text: strings.t(form.controller.editingBinding && form.controller.editingBinding.action.type === "media-seek" ? "seconds" : "step")
                     textFormat: Text.PlainText
                     color: Commons.Color.popups.text
                     font.family: Commons.Style.font.family
@@ -138,40 +94,31 @@ Controls.ScrollView {
                 }
 
                 Ui.TextField {
+                    id: stepField
+                    readonly property string stepText: form.controller.editingBinding
+                        ? String(form.controller.editingBinding.action.step || "") : ""
+
                     Layout.fillWidth: true
-                    text: form.controller.binding ? String(form.controller.binding.action.step || "") : ""
+                    text: stepText
                     validator: IntValidator { bottom: 1; top: 20 }
                     onTextEdited: {
                         if (acceptableInput)
-                            form.controller.updateBinding({ gesture: form.controller.binding.gesture,
-                                action: { type: form.controller.binding.action.type, step: Number(text) } });
+                            form.controller.updateActionParameters({ type: form.controller.editingBinding.action.type, step: Number(text) });
                     }
-                    onEditingFinished: text = form.controller.binding ? String(form.controller.binding.action.step || "") : ""
+                    onEditingFinished: text = Qt.binding(function() { return stepField.stepText; })
                 }
             }
         }
 
         Text {
             Layout.fillWidth: true
-            visible: !!form.controller.binding && ["command", "sequence"].includes(form.controller.binding.action.type)
-            text: strings.t(form.controller.binding && form.controller.binding.action.type === "sequence" ? "sequenceJson" : "useJson")
+            visible: !!form.controller.editingBinding && ["command", "sequence"].includes(form.controller.editingBinding.action.type)
+            text: strings.t(form.controller.editingBinding && form.controller.editingBinding.action.type === "sequence" ? "sequenceJson" : "useJson")
             textFormat: Text.PlainText
             color: Commons.Color.popups.text
             font.family: Commons.Style.font.family
             font.pixelSize: Commons.Style.font.caption
         }
 
-        Repeater {
-            model: ["touchpad", "reverseScroll", "allowCommands"]
-
-            Ui.Toggle {
-                required property string modelData
-                Layout.fillWidth: true
-                label: strings.t(modelData === "reverseScroll" ? "reverse"
-                    : modelData === "allowCommands" ? "commands" : modelData)
-                checked: form.controller.draft[modelData]
-                onClicked: form.controller.setOption(modelData, !checked)
-            }
-        }
     }
 }

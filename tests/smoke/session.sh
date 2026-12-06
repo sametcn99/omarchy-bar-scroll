@@ -201,6 +201,35 @@ await count_actions 8
 tail -1 actions.log | grep -Fx 'audio output volume +9'
 printf 'PASS the settings panel persists a live change\n'
 
+omarchy-shell shell summon "$plugin" '{}'
+await window_shown
+sleep 0.35
+wtype -k Tab -k Tab -k Return -s 120 -k Escape
+window_shown
+jq -e '.bindings | length == 1' "$config" >/dev/null
+
+wtype -k Tab -k Tab -k Return -s 120 -M ctrl -k s -m ctrl
+gesture_added() { jq -e '.bindings | length == 2 and .[1].gesture.modifiers == ["ctrl"]' "$config" >/dev/null; }
+await gesture_added
+
+# Save returned focus to the overview title. The first gesture sits after Close and Add.
+wtype -k Tab -k Tab -k Tab -k Return -s 120 -k Tab -k Tab -k Tab -k space -M ctrl -k s -m ctrl
+gesture_edited() {
+    jq -e '.bindings | length == 2 and .[0].gesture.modifiers == ["shift"]
+        and .[0].action.step == 9 and .[1].gesture.modifiers == ["ctrl"]' "$config" >/dev/null
+}
+await gesture_edited
+
+wtype -k Tab -k Tab -k Tab -k Tab -k Return -s 120 -M shift -k Tab -k Tab -m shift -k Return -s 120 -k Escape
+gesture_edited
+wtype -M shift -k Tab -k Tab -m shift -k Return -s 120 -M ctrl -k s -m ctrl
+gesture_removed() {
+    jq -e '.bindings | length == 1 and .[0].gesture.modifiers == ["shift"]' "$config" >/dev/null
+}
+await gesture_removed
+omarchy-shell shell hide "$plugin"
+printf 'PASS separate gesture screens add, edit, cancel, and remove gestures\n'
+
 workspace_number() { hyprctl -j activeworkspace | jq -r '.id'; }
 initial_workspace=$(workspace_number)
 set_action '{"type":"workspace"}'

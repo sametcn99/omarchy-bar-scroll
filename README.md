@@ -2,7 +2,7 @@
 
 Assign actions to mouse-wheel gestures on the built-in Omarchy bar. The default binding adjusts volume in the empty parts of the bar. Bar Scroll adds no visible indicator and runs in the existing Omarchy shell.
 
-![Bar Scroll settings with a Shift and vertical wheel gesture for screen brightness](docs/screenshots/gesture-editor.png)
+![Bar Scroll settings with a list of saved gestures and an Add gesture button](docs/screenshots/gesture-list.png)
 
 ## Install
 
@@ -31,7 +31,11 @@ Use the same summon command in an optional Hyprland keybinding. The plugin has n
 
 ## Settings
 
-Use the panel to add, edit, and remove bindings. The settings file is `~/.config/omarchy/bar-scroll.json`. Changes take effect after validation. A malformed update leaves the last valid settings active. If the first load is malformed, gestures wait for a valid file.
+Select **Add gesture** or choose a saved gesture to open its editor. **Save gesture** applies the change and returns to the list. **Back**, **Cancel**, and **Esc** discard the uncommitted gesture edit.
+
+![Bar Scroll gesture editor with a Shift and vertical wheel gesture for screen brightness](docs/screenshots/gesture-editor.png)
+
+The settings file is `~/.config/omarchy/bar-scroll.json`. Changes take effect after validation. A malformed update leaves the last valid settings active. If the first load is malformed, gestures wait for a valid file.
 
 Bindings match the selected axis and the exact set of modifiers. A screen-specific match outranks a region-specific match, which outranks a direction-specific match. The three regions divide the bar's long edge into thirds. Monitor names are the names shown by `hyprctl monitors`.
 
