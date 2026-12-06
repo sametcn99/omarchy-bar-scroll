@@ -8,16 +8,15 @@ Assign actions to mouse-wheel gestures on the built-in Omarchy bar. The default 
 
 ## Install
 
-Bar Scroll targets the built-in bar in **Omarchy 4.6.0** with Quickshell 0.3.2.
+Bar Scroll targets the built-in bar in **Omarchy 4.6.0** with Quickshell 0.3.2. Microphone gestures use `wpctl` from WirePlumber, and track gestures require an MPRIS-compatible player.
 
-Install the plugin and add its Omarchy menu shortcuts in one step.
+Install and enable the plugin.
 
 ```sh
-omarchy plugin add https://github.com/sametcn99/omarchy-bar-scroll.git --enable &&
-  ~/.config/omarchy/plugins/sametcn99.bar-scroll/scripts/install-menu.py
+omarchy plugin add https://github.com/sametcn99/omarchy-bar-scroll.git --enable
 ```
 
-If the plugin is already installed, run the menu script on its own. For an older checkout, run `omarchy plugin update sametcn99.bar-scroll` first.
+To add the optional Omarchy menu shortcuts, run the menu installer with Python 3 available. For an older checkout, run `omarchy plugin update sametcn99.bar-scroll` first.
 
 ```sh
 ~/.config/omarchy/plugins/sametcn99.bar-scroll/scripts/install-menu.py
