@@ -2,6 +2,7 @@ import QtQuick
 import qs.Ui as OmarchyUi
 import "adapter" as Adapter
 import "adapter/BarScene.js" as BarScene
+import "core" as Core
 import "core/Bindings.js" as Bindings
 import "core/Gestures.js" as Gestures
 
@@ -19,7 +20,7 @@ OmarchyUi.BarWidget {
     readonly property var content: surface && "dragActive" in surface && "settle" in surface
         ? surface.contentItem : null
     readonly property string screenName: content && surface.screen ? surface.screen.name : ""
-    readonly property var service: bar && bar.shell ? bar.shell.serviceFor(moduleName) : null
+    readonly property var service: Core.ServiceLink.current
     readonly property var config: service ? service.config : null
     readonly property bool locked: !!bar && bar.sessionLocked
     property var registeredService: null

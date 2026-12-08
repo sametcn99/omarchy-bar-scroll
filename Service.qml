@@ -36,6 +36,11 @@ Item {
     }
 
     onConfigChanged: discardPending()
+    Component.onCompleted: Core.ServiceLink.current = root
+    Component.onDestruction: {
+        if (Core.ServiceLink.current === root)
+            Core.ServiceLink.current = null;
+    }
 
     Core.ConfigStore { id: configStore }
     Core.NativeActions { id: nativeActions }
