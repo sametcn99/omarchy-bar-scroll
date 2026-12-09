@@ -7,13 +7,14 @@ plugin=sametcn99.bar-scroll
 qt_pid=""
 media_pid=""
 windows_pid=""
+control_pid=""
 pipewire_pid=""
 wireplumber_pid=""
 pulse_pid=""
 
 Hyprland --config "$BAR_SCROLL_TEST_DIR/hyprland.lua" > compositor.log 2>&1 &
 compositor_pid=$!
-trap 'for process in "$qt_pid" "$media_pid" "$windows_pid" "$pulse_pid" "$wireplumber_pid" "$pipewire_pid" "$compositor_pid"; do
+trap 'for process in "$qt_pid" "$media_pid" "$windows_pid" "$control_pid" "$pulse_pid" "$wireplumber_pid" "$pipewire_pid" "$compositor_pid"; do
     if [[ -n $process ]]; then kill "$process" 2>/dev/null || true; fi
 done' EXIT
 
@@ -575,6 +576,48 @@ for edge in bottom left right top; do
     await count_actions 1
 done
 printf 'PASS scrolling in all four native bar positions\n'
+
+# Remove the conflict fixture after the editor has exercised it.
+hyprctl eval 'hl.unbind("CTRL + mouse_up")'
+jq -n '{
+    version: 1, enabled: true, scope: "empty", touchpad: true,
+    bindings: [
+        {gesture: {axis: "vertical", modifiers: []}, action: {type: "volume", step: 7}},
+        {gesture: {axis: "vertical", modifiers: ["ctrl"]}, action: {type: "brightness", step: 5}}
+    ]
+}' > "$config.tmp"
+write_config
+modifier_bridge_ready() { status | jq -e '.compositorModifiers' >/dev/null; }
+await modifier_bridge_ready
+hyprctl dispatch 'hl.dsp.focus({ window = "title:^Bar Scroll test A$" })'
+test_window_focused() { hyprctl -j activewindow | jq -e '.title | startswith("Bar Scroll test ")' >/dev/null; }
+await test_window_focused
+monitor=$(status | jq -er '.screens[0]')
+
+mkfifo control-input
+./hold-control < control-input &
+control_pid=$!
+exec {control_input}>control-input
+control_held() { [[ $(hyprctl repl 'hl.is_key_down("Control_L")') == true ]]; }
+await control_held
+point_gap vertical
+await count_actions 2
+tail -1 actions.log | grep -Fx "brightness display --monitor $monitor +5%"
+point_gap finger
+await count_actions 3
+tail -1 actions.log | grep -Fx "brightness display --monitor $monitor +5%"
+point_gap vertical-down
+await count_actions 4
+tail -1 actions.log | grep -Fx "brightness display --monitor $monitor 5%-"
+test_window_focused
+printf '\n' >&"$control_input"
+exec {control_input}>&-
+wait "$control_pid"
+control_pid=""
+point_gap vertical
+await count_actions 5
+tail -1 actions.log | grep -Fx 'audio output volume +7'
+printf 'PASS Ctrl scroll changes brightness with another client focused and volume resumes on release\n'
 
 omarchy plugin remove "$plugin" --yes
 ipc shell listPlugins | jq -e --arg id "$plugin" 'all(.[]; .id != $id)' >/dev/null

@@ -56,12 +56,18 @@ HYPRLAND
 
 protocol="https://raw.githubusercontent.com/swaywm/wlroots/0855cdacb2eeeff35849e2e9c4db0aa996d78d10/protocol/wlr-virtual-pointer-unstable-v1.xml"
 curl --fail --silent --show-error --location "$protocol" --output "$sandbox/pointer.xml"
+keyboard_protocol="https://raw.githubusercontent.com/hyprwm/Hyprland/11cbc6c577b84ffb1edf4df3fc5b6128c3ae6947/protocols/virtual-keyboard-unstable-v1.xml"
+curl --fail --silent --show-error --location "$keyboard_protocol" --output "$sandbox/keyboard.xml"
 (
     cd "$sandbox"
     printf '%s  %s\n' 3ff6d540be0bc5228195bf072bde42117ea17945a5c2061add5d3cf97d6bb524 pointer.xml | sha256sum --check
     wayland-scanner client-header pointer.xml pointer-client.h
     wayland-scanner private-code pointer.xml pointer-protocol.c
     cc -Wall -Wextra -Werror -I . -o pointer "$root/tests/smoke/pointer.c" pointer-protocol.c -lwayland-client
+    printf '%s  %s\n' 7ad7870003ecd592cae47dc19d277a609b7f18fd7b7be012623cf3225a7294f5 keyboard.xml | sha256sum --check
+    wayland-scanner client-header keyboard.xml keyboard-client.h
+    wayland-scanner private-code keyboard.xml keyboard-protocol.c
+    cc -Wall -Wextra -Werror -I . -o hold-control "$root/tests/smoke/hold-control.c" keyboard-protocol.c -lwayland-client -lxkbcommon
 )
 
 parent_socket=$WAYLAND_DISPLAY

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.5
+
+- Fix modifier gestures such as Ctrl + scroll for display brightness when another application has keyboard focus on Hyprland 0.57.
+- Restore gesture detection on cloned Omarchy bars.
+
 ## 1.0.4
 
 - Prevent the menu installer from overwriting an existing Omarchy menu file, including one created while the installer is running.

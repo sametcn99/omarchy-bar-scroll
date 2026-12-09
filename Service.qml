@@ -9,6 +9,7 @@ Item {
     readonly property alias store: configStore
     readonly property alias config: configStore.config
     readonly property alias actionError: executor.lastError
+    readonly property alias modifierMask: modifierState.mask
     property var screens: ({})
 
     function attach(screen) {
@@ -44,6 +45,11 @@ Item {
 
     Core.ConfigStore { id: configStore }
     Core.NativeActions { id: nativeActions }
+    Core.ModifierState {
+        id: modifierState
+        tracking: !!root.config && root.config.enabled && Object.keys(root.screens).length > 0
+            && root.config.bindings.some(binding => binding.gesture.modifiers.length > 0)
+    }
 
     Core.ActionExecutor {
         id: executor
@@ -57,6 +63,7 @@ Item {
             return JSON.stringify({
                 enabled: root.config ? root.config.enabled : false,
                 screens: Object.keys(root.screens).sort(),
+                compositorModifiers: modifierState.mask >= 0,
                 configError: configStore.loadError,
                 configRevision: configStore.revision,
                 actionError: executor.lastError,

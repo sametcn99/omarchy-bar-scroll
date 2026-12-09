@@ -28,7 +28,7 @@ static const struct wl_registry_listener listener = {add_global, remove_global};
 
 int main(int argc, char **argv) {
     if (argc != 6) {
-        fprintf(stderr, "Usage: %s X Y WIDTH HEIGHT vertical|horizontal|finger|click|move\n", argv[0]);
+        fprintf(stderr, "Usage: %s X Y WIDTH HEIGHT vertical|vertical-down|horizontal|finger|click|move\n", argv[0]);
         return 2;
     }
     const char *action = argv[5];
@@ -64,7 +64,8 @@ int main(int argc, char **argv) {
     } else {
         const uint32_t axis = strcmp(action, "horizontal") == 0
             ? WL_POINTER_AXIS_HORIZONTAL_SCROLL : WL_POINTER_AXIS_VERTICAL_SCROLL;
-        zwlr_virtual_pointer_v1_axis_discrete(pointer, 2, axis, wl_fixed_from_int(-15), -1);
+        const int direction = strcmp(action, "vertical-down") == 0 ? 1 : -1;
+        zwlr_virtual_pointer_v1_axis_discrete(pointer, 2, axis, wl_fixed_from_int(direction * 15), direction);
         zwlr_virtual_pointer_v1_axis_source(pointer, WL_POINTER_AXIS_SOURCE_WHEEL);
     }
     zwlr_virtual_pointer_v1_frame(pointer);

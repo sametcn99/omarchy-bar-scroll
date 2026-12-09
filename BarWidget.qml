@@ -53,11 +53,11 @@ OmarchyUi.BarWidget {
         if (!sample)
             return false;
 
-        const keys = [];
-        if (mask & Qt.ControlModifier) keys.push("ctrl");
-        if (mask & Qt.ShiftModifier) keys.push("shift");
-        if (mask & Qt.AltModifier) keys.push("alt");
-        if (mask & Qt.MetaModifier) keys.push("super");
+        const qtKeys = [Qt.ControlModifier, Qt.ShiftModifier, Qt.AltModifier, Qt.MetaModifier];
+        const compositorMask = service.modifierMask;
+        const keys = Bindings.modifiers.filter((_, index) => compositorMask >= 0
+            ? !!(compositorMask & (1 << index))
+            : !!(mask & qtKeys[index]));
 
         const along = bar.vertical ? event.y / content.height : event.x / content.width;
         const region = along < 1 / 3 ? "left" : along < 2 / 3 ? "center" : "right";
