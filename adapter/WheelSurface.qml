@@ -22,6 +22,7 @@ Item {
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.NoButton
+        cursorShape: undefined
         enabled: wheelArea.enabled && wheelArea.touchpad
         onWheel: function(event) { wheelArea.deliver(event, true); }
     }
@@ -31,6 +32,7 @@ Item {
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.NoButton
+        cursorShape: undefined
         scrollGestureEnabled: false
         enabled: wheelArea.enabled
         onWheel: function(event) { wheelArea.deliver(event, false); }

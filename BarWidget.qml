@@ -85,8 +85,8 @@ OmarchyUi.BarWidget {
     }
     Component.onDestruction: unregister()
 
-    Adapter.WheelSurface {
-        parent: root.content
+    Adapter.WheelMount {
+        target: root.content
         scope: root.config ? root.config.scope : "empty"
         touchpad: !!root.config && root.config.touchpad
         suspended: !root.config || !root.config.enabled || root.locked || !root.surface

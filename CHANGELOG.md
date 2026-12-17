@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.6
+
+- Give each bar ownership of its wheel input surface so removing a monitor cannot leave a widget-owned overlay attached to a deleted window.
+- Leave the cursor shape to the underlying widgets and stop delivering events immediately when switching bars.
+- Add regression tests for both teardown orders, bar replacement and repeated display removal.
+
 ## 1.0.5
 
 - Fix modifier gestures such as Ctrl + scroll for display brightness when another application has keyboard focus on Hyprland 0.57.

@@ -556,11 +556,14 @@ bar_at() {
 }
 two_screens() { status | jq -e '(.screens | length) == 2' >/dev/null; }
 one_screen() { status | jq -e '(.screens | length) == 1' >/dev/null; }
-hyprctl output create headless BAR-SCROLL-TEST
-await two_screens
-hyprctl output remove BAR-SCROLL-TEST
-await one_screen
-printf 'PASS a second bar attaches and detaches with its monitor\n'
+for cycle in {1..10}; do
+    hyprctl output create headless BAR-SCROLL-TEST
+    await two_screens
+    hyprctl output remove BAR-SCROLL-TEST
+    await one_screen
+    kill -0 "$qt_pid"
+done
+printf 'PASS ten monitor attach/detach cycles in the same shell\n'
 
 # Test the plugin against each stock layout starting from a freshly mounted
 # bar. This keeps the wheel assertion independent of Omarchy's edge animation.
