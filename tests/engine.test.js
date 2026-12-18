@@ -4,7 +4,7 @@ const bindings = require("../core/Bindings");
 const gestures = require("../core/Gestures");
 const shortcuts = require("../core/ShortcutConflicts");
 const arrows = require("../settings/ArrowNavigation");
-const { commandFor } = require("../core/Commands");
+const { commandFor, brightnessTarget } = require("../core/Commands");
 
 const defaultGesture = bindings.defaults().bindings[0].gesture;
 const volume = { type: "volume", step: 5 };
@@ -143,7 +143,7 @@ test("smooth deltas accumulate without crossing axis, direction, or expiration",
 
 test("hardware commands use the originating monitor and bounded volume", () => {
     assert.deepEqual(commandFor({ type: "brightness", step: 5 }, "negative", 1, "HDMI-A-1"),
-        ["omarchy", "brightness", "display", "--monitor", "HDMI-A-1", "5%-"]);
+        ["omarchy", "brightness", "display", "--monitor", "HDMI-A-1"]);
     assert.equal(commandFor({ type: "brightness", step: 5 }, "positive", 1, ""), null);
     assert.deepEqual(commandFor({ type: "volume", step: 20 }, "positive", 8, "HDMI-A-1"),
         ["omarchy", "audio", "output", "volume", "+100"]);
@@ -182,7 +182,7 @@ test("each action offered by the editor has a valid default", () => {
         assert.deepEqual(configWith([[{}, action]]).bindings[0].action, action, type);
     }
     assert.deepEqual(bindings.actionTemplate("brightness", { type: "volume", step: 8 }),
-        { type: "brightness", step: 8 });
+        { type: "brightness", step: 8, minimum: 1 });
     assert.equal(commandFor({ type: "media" }, "negative", 1, "DP-1"), null);
 });
 
@@ -215,4 +215,47 @@ test("large wheel bursts cap the work and preserve only a fractional remainder",
     const next = { delta: 30, unit: 120 };
     assert.equal(gestures.collect(burst.rest, next, "wheel", 239).steps, 1);
     assert.equal(gestures.collect(burst.rest, next, "wheel", 240).steps, 0);
+});
+
+test("brightness has a per-action 1% minimum unless explicitly set to zero", () => {
+    const action = { type: "brightness", step: 5 };
+    const configured = minimum => configWith([[{}, { ...action, minimum }]]).bindings[0].action;
+    assert.equal(configured(undefined).minimum, 1);
+    assert.equal(configured(0).minimum, 0);
+    assert.equal(configured(1).minimum, 1);
+    for (const minimum of [null, false, "0", -1, 0.5, 2])
+        assert.throws(() => configured(minimum), /minimum/);
+    assert.throws(() => configWith([[{}, { ...volume, minimum: 0 }]]), /unknown/);
+    const sequence = { type: "sequence", actions: [action, { ...action, minimum: 0 }] };
+    const saved = bindings.parse(JSON.stringify(configWith([[{}, sequence]])));
+    assert.deepEqual(saved.bindings[0].action.actions.map(a => a.minimum), [1, 0]);
+});
+
+test("brightness bursts never overshoot and agree with single wheel ticks", () => {
+    for (const minimum of [0, 1]) {
+        for (let step = 1; step <= 20; step++) {
+            const action = { type: "brightness", step, minimum };
+            for (let start = 0; start <= 100; start++) {
+                let expected = start;
+                for (let steps = 1; steps <= 8; steps++) {
+                    expected = brightnessTarget(action, 1, String(expected)) ?? expected;
+                    const target = brightnessTarget(action, steps, String(start));
+                    assert.equal(target ?? start, expected);
+                    if (start <= minimum)
+                        assert.equal(target, null);
+                    else
+                        assert.ok(target >= minimum && target < start);
+                }
+            }
+        }
+    }
+    const action = { type: "brightness", step: 5 };
+    assert.equal(brightnessTarget(action, 1, "5\n"), 4);
+    assert.equal(brightnessTarget(action, 8, "7"), 1);
+    assert.equal(brightnessTarget(action, 1, "1"), null);
+    assert.equal(brightnessTarget({ ...action, minimum: 0 }, 1, "1"), 0);
+    for (const bad of ["", " ", "no display", "-2", "1.5", "1%", "101", "2\n3"])
+        assert.throws(() => brightnessTarget(action, 8, bad), /Invalid/);
+    assert.deepEqual(commandFor(action, "positive", 1, "eDP-1"),
+        ["omarchy", "brightness", "display", "--monitor", "eDP-1", "+5%"]);
 });

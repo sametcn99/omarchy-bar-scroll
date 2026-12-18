@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Limit downward screen brightness gestures to 1% by default, even when fast scrolling merges several steps. Set **Minimum brightness** to 0% on a gesture to allow zero where supported.
+- Read brightness on the gesture's monitor before decreasing it. Skip the write if the read fails or the display is already at or below the limit.
+
 ## 1.0.6
 
 - Give each bar ownership of its wheel input surface so removing a monitor cannot leave a widget-owned overlay attached to a deleted window.

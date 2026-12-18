@@ -146,9 +146,23 @@ FocusScrollView {
                     }
                     onTextEdited: {
                         if (acceptableInput)
-                            form.controller.updateActionParameters({ type: form.controller.editingBinding.action.type, step: Number(text) });
+                            form.controller.updateActionParameters(Object.assign({}, form.controller.editingBinding.action, { step: Number(text) }));
                     }
                 }
+            }
+
+            Choice {
+                id: minimumChoice
+                Layout.fillWidth: true
+                visible: form.controller.editingBinding?.action.type === "brightness"
+                label: form.strings.t("minimumBrightness")
+                options: [{ value: "1", label: form.strings.t("minimumOne") },
+                          { value: "0", label: form.strings.t("minimumZero") }]
+                value: form.controller.editingBinding?.action.minimum === 0 ? "0" : "1"
+                onChanged: value => form.controller.updateActionParameters(
+                    Object.assign({}, form.controller.editingBinding.action, { minimum: Number(value) }))
+                onPopupOpenChanged: form.controller.choicePopupChanged(minimumChoice)
+                onNavigationRequested: event => form.controller.navigate(event)
             }
         }
 

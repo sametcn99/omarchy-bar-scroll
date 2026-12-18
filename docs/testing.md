@@ -17,4 +17,6 @@ Run `tests/smoke/run.sh` from an Omarchy Wayland session to check the real bar, 
 
 The smoke tests exercise pointer delivery on four native bar edges, gesture creation, editing, cancellation and removal, JSON saves, menu IPC, ten attach and detach cycles of a second bar in one shell, workspace and window switching, an isolated MPRIS player, action sequence order, and volume adjustment on a virtual PipeWire sink. Screen and keyboard backlight behavior depends on the hardware that Omarchy detects.
 
+The Node tests check both brightness limits for all starting percentages, step sizes and burst lengths. The Quickshell fixture uses a fake Omarchy executable to verify monitor routing, merged writes, failed reads, and cancellation. The nested session tests the editor and wheel commands with simulated brightness so the host panel stays at its original level.
+
 The offscreen WheelMount tests cover both destruction orders, switching between bars, and removing a window under the pointer. The bar content item must own the wheel surface. Changing only its visual parent can leave the widget holding items attached to a deleted window.

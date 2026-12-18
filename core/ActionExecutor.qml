@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell.Io
 import "Commands.js" as Commands
@@ -13,6 +14,7 @@ Item {
     property string lastError: ""
     property int completed: 0
     property bool timedOut: false
+    property var runningProcess: null
     readonly property int limit: 4
 
     function enqueue(action, direction, steps, monitor, index) {
@@ -47,15 +49,22 @@ Item {
         timedOut = false;
         const command = Commands.commandFor(current.action, current.direction, current.steps, current.monitor);
         if (command) {
-            process.command = command;
-            process.running = true;
+            const read = current.action.type === "brightness" && current.direction === "negative";
             deadline.restart();
+            launch(read ? brightnessReader : process, command);
         } else {
             finish(runNative(current));
         }
     }
 
+    function launch(child, command) {
+        runningProcess = child;
+        child.command = command;
+        child.running = true;
+    }
+
     function finish(error) {
+        runningProcess = null;
         deadline.stop();
         killDeadline.stop();
         lastError = error;
@@ -68,33 +77,55 @@ Item {
     }
 
     function discardPending() {
-        if (sequence.length > 0) {
+        if (sequence.length > 0 || runningProcess === brightnessReader) {
             interrupted = true;
             sequence = [];
         }
         pending = [];
     }
 
-    Process {
-        id: process
+    component ActionProcess: Process {
+        id: child
 
         onExited: function(exitCode, exitStatus) {
-            if (!root.current)
+            if (root.runningProcess !== child)
                 return;
-            const error = root.timedOut ? "Action timed out"
-                : exitCode !== 0 || exitStatus !== 0 ? "Action failed (exit " + exitCode + ")" : "";
-            root.finish(error);
+            if (root.timedOut || exitCode !== 0 || exitStatus !== 0) {
+                root.finish(root.timedOut ? "Action timed out" : "Action failed (exit " + exitCode + ")");
+                return;
+            }
+            if (child === brightnessReader && !root.interrupted) {
+                let target;
+                try {
+                    target = Commands.brightnessTarget(root.current.action, root.current.steps, brightnessOutput.text);
+                } catch (error) {
+                    root.finish(error.message);
+                    return;
+                }
+                if (target !== null) {
+                    root.launch(process, brightnessReader.command.concat([target + "%"]));
+                    return;
+                }
+            }
+            root.finish("");
         }
 
         onRunningChanged: {
             if (!running) {
                 Qt.callLater(function() {
-                    if (!process.running && root.current)
+                    if (root.runningProcess === child && !child.running)
                         root.finish(root.timedOut ? "Action timed out" : "Action could not start");
                 });
             }
         }
     }
+
+    ActionProcess {
+        id: brightnessReader
+        stdout: StdioCollector { id: brightnessOutput }
+    }
+
+    ActionProcess { id: process }
 
     Timer {
         id: cooldown
@@ -106,12 +137,12 @@ Item {
         id: deadline
         interval: 8000
         onTriggered: {
-            if (!process.running) {
+            if (!root.runningProcess?.running) {
                 root.finish("Action could not start");
                 return;
             }
             root.timedOut = true;
-            process.running = false;
+            root.runningProcess.running = false;
             killDeadline.start();
         }
     }
@@ -119,6 +150,6 @@ Item {
     Timer {
         id: killDeadline
         interval: 1000
-        onTriggered: if (process.running) process.signal(9)
+        onTriggered: if (root.runningProcess?.running) root.runningProcess.signal(9)
     }
 }

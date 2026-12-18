@@ -60,6 +60,8 @@ function argv(value, path) {
 }
 
 function actionTemplate(type, previous) {
+    if (type === "brightness")
+        return { type, step: previous.step || 5, minimum: previous.minimum === 0 ? 0 : 1 };
     if (variableStep.includes(type))
         return { type, step: previous.step || 5 };
     if (type === "command")
@@ -71,6 +73,11 @@ function actionTemplate(type, previous) {
 
 function validateAction(value, path, direction, allowSequence = true) {
     const type = choice(value && value.type, actionTypes, path + ".type");
+    if (type === "brightness") {
+        object(value, ["type", "step", "minimum"], path);
+        const minimum = value.minimum === undefined ? 1 : integer(value.minimum, 0, 1, path + ".minimum");
+        return { type, step: integer(value.step, 1, 20, path + ".step"), minimum };
+    }
     if (variableStep.includes(type)) {
         object(value, ["type", "step"], path);
         return { type, step: integer(value.step, 1, 20, path + ".step") };

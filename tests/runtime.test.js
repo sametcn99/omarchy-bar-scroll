@@ -104,8 +104,21 @@ before(async () => {
     await fs.writeFile(configPath, "{");
     const runtime = join(directory, "run");
     await fs.mkdir(runtime, { mode: 0o700 });
+    await fs.writeFile(join(directory, "omarchy"), `#!/bin/sh
+set -eu
+cd "$BAR_SCROLL_FIXTURE"
+echo "$*" >> brightness.log
+if [ "$#" -eq 4 ]; then
+    if [ -e pause ]; then sleep 0.35; fi
+    cat "$4.level"
+else
+    echo "$5" | tr -d '%' > "$4.level"
+fi
+`, { mode: 0o755 });
     environment = {
         ...process.env,
+        PATH: directory + ":" + process.env.PATH,
+        BAR_SCROLL_FIXTURE: directory,
         QT_QPA_PLATFORM: "offscreen",
         QT_QUICK_BACKEND: "software",
         XDG_RUNTIME_DIR: runtime,
@@ -325,4 +338,39 @@ test("action executor process lifecycle", async t => {
         assert.ok(Number.isSafeInteger(pid) && pid > 0);
         await waitFor(() => processExists(pid), exists => !exists, "timed-out process was reaped");
     });
+});
+
+test("brightness reader and writer share a queue slot and stay on the gesture monitor", async () => {
+    await ipc("resetActions");
+    const logPath = join(directory, "brightness.log");
+    const level = join(directory, "eDP-1.level");
+    const down = (minimum, steps = 1) =>
+        job({ type: "brightness", step: 5, minimum }, 1, steps, "negative", "eDP-1");
+    const read = "brightness display --monitor eDP-1";
+    await fs.writeFile(level, "9\n");
+    await enqueue(down(), down(undefined, 4), down(undefined, 4));
+    await waitFor(() => ipc("actions"), r => r.completed === 2, "merged brightness reduction");
+    assert.deepEqual(await readLines(logPath), [read, read + " 4%", read, read + " 1%"]);
+    await enqueue(down());
+    await waitFor(() => ipc("actions"), r => r.completed === 3, "no-op at minimum");
+    assert.equal((await readLines(logPath)).length, 5);
+    await enqueue(down(0));
+    await waitFor(() => ipc("actions"), r => r.completed === 4, "explicit zero");
+    assert.equal((await readLines(logPath)).at(-1), read + " 0%");
+    await fs.writeFile(level, "invalid");
+    await enqueue(down());
+    await waitFor(() => ipc("actions"), r => r.error.includes("Invalid"), "reject bad level");
+    assert.equal((await readLines(logPath)).at(-1), read);
+    await fs.unlink(level);
+    await enqueue(down());
+    await waitFor(() => ipc("actions"), r => r.error.includes("exit"), "missing screen");
+    assert.equal((await readLines(logPath)).length, 9);
+    await fs.writeFile(level, "30");
+    await fs.writeFile(join(directory, "pause"), "");
+    await enqueue(down());
+    await waitFor(() => readLines(logPath), lines => lines.length === 10, "read started");
+    await ipc("discard");
+    await waitFor(() => ipc("actions"), r => !r.current, "discard during read");
+    assert.equal((await readLines(logPath)).length, 10);
+    assert.equal(await fs.readFile(level, "utf8"), "30");
 });

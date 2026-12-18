@@ -291,6 +291,25 @@ wtype -k Left
 await focused 'Action'
 wtype -k Return
 await choice_open
+wtype -k Home -k Down -k Return
+keyboard | jq -e '.editorAction.type == "brightness" and .editorAction.minimum == 1' >/dev/null
+wtype -k Down
+await focused 'Minimum brightness'
+wtype -k Return
+await choice_open
+wtype -k End -k Return
+keyboard | jq -e '.editorAction.minimum == 0' >/dev/null
+wtype -k Up
+await focused 'Action'
+wtype -k Right
+await focused 'Step (%)'
+wtype -k Return 4 -k Escape
+keyboard | jq -e '.editorAction.step == 4 and .editorAction.minimum == 0' >/dev/null
+printf 'PASS brightness defaults to 1 percent and keeps explicit zero when editing the step\n'
+wtype -k Left
+await focused 'Action'
+wtype -k Return
+await choice_open
 wtype -k End -k Return
 keyboard | jq -e '.editorAction.type == "sequence"' >/dev/null
 wtype -k Return
@@ -611,7 +630,7 @@ await count_actions 3
 tail -1 actions.log | grep -Fx "brightness display --monitor $monitor +5%"
 point_gap vertical-down
 await count_actions 4
-tail -1 actions.log | grep -Fx "brightness display --monitor $monitor 5%-"
+tail -1 actions.log | grep -Fx "brightness display --monitor $monitor 1%"
 test_window_focused
 printf '\n' >&"$control_input"
 exec {control_input}>&-

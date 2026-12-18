@@ -9,6 +9,10 @@ case "${1:-} ${2:-}" in
         printf '%s\n' "$*" >> "$BAR_SCROLL_TEST_DIR/actions.log"
         ;;
     "brightness display"|"brightness keyboard")
+        if [[ $2 == display && $# == 4 && $3 == --monitor ]]; then
+            echo 2
+            exit 0
+        fi
         printf '%s\n' "$*" >> "$BAR_SCROLL_TEST_DIR/actions.log"
         ;;
     *)

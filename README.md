@@ -73,6 +73,8 @@ Bindings match the selected axis and the exact set of modifiers. A screen-specif
 
 The panel supports output volume, microphone level, screen and keyboard backlight, workspace and window switching, MPRIS track switching and seeking, configured programs, and sequences of actions. Brightness and workspace actions target the screen where the gesture occurred. Desktop shortcuts that Hyprland consumes before delivery take precedence.
 
+Screen brightness stops at **1%** by default, including rapid wheel movements. To allow zero for a specific gesture, edit it, select **Screen brightness → Minimum brightness → 0%**, then save. Some screens go completely dark at zero. Scroll up on the same bar to raise brightness again. Monitor firmware and Omarchy may enforce a higher minimum.
+
 Configured programs require **Allow configured programs to run**. In **Edit JSON**, set each direction to an array with the executable followed by its arguments. For example, `"positive": ["playerctl", "next"]`. Arguments are passed directly to the program.
 
 The [settings reference](docs/settings.md) covers the JSON fields, action parameters, and examples. **Edit JSON** can copy or paste configurations through the clipboard. **Save** or **Ctrl+S** applies a valid configuration.

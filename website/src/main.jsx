@@ -151,7 +151,7 @@ function Brand() {
   return <a className="brand" href="#"><span className="brand-mark" aria-hidden="true" />Bar Scroll</a>;
 }
 
-const demoLimits = [[0, 100, 5], [0, 100, 5], [1, 5, 1]];
+const demoLimits = [[0, 100, 5], [1, 100, 5], [1, 5, 1]];
 
 function GestureDemo({ labels }) {
   const [mode, setMode] = useState(0);
@@ -164,9 +164,11 @@ function GestureDemo({ labels }) {
   const increase = mode === 2 ? labels.next : labels.increase;
 
   function change(direction) {
-    setValues(current => current.map((entry, index) => index === mode
-      ? Math.min(maximum, Math.max(minimum, entry + direction * step))
-      : entry));
+    setValues(current => current.map((entry, index) => {
+      if (index !== mode) return entry;
+      const fine = mode === 1 && (entry < 5 || (entry === 5 && direction < 0));
+      return Math.min(maximum, Math.max(minimum, entry + direction * (fine ? 1 : step)));
+    }));
   }
 
   useEffect(() => {

@@ -22,7 +22,7 @@ export const content = {
     features: {
       title: 'Give each gesture a job.',
       items: [
-        { title: 'Sound and displays', body: 'Adjust output volume, microphone level, screen brightness, and keyboard backlight.' },
+        { title: 'Sound and displays', body: 'Adjust output volume, microphone level, screen brightness, and keyboard backlight. Screen brightness stops at 1% unless you allow 0% for that gesture.' },
         { title: 'Get around faster', body: 'Switch workspaces or windows, change tracks, and seek through media.' },
         { title: 'Make it yours', body: 'Match a direction, modifier, screen, or bar region. Run approved programs or chain several actions.' },
       ],
@@ -99,7 +99,7 @@ export const content = {
     features: {
       title: 'Her harekete bir eylem ata.',
       items: [
-        { title: 'Ses ve ekran', body: 'Çıkış sesini, mikrofon seviyesini, ekran parlaklığını ve klavye aydınlatmasını ayarla.' },
+        { title: 'Ses ve ekran', body: 'Çıkış sesini, mikrofon seviyesini, ekran parlaklığını ve klavye aydınlatmasını ayarla. Ekran parlaklığı %1’de durur. İstersen seçtiğin hareket için %0’a izin verebilirsin.' },
         { title: 'Hızlı geçiş', body: 'Çalışma alanı, pencere veya medya parçası değiştir. Oynatılan medyada ileri veya geri sar.' },
         { title: 'Kendi hareketlerin', body: 'Yön, değiştirici tuş, ekran veya bar bölgesi seç. İzin verdiğin programları veya eylem zincirlerini çalıştır.' },
       ],

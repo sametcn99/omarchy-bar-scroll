@@ -23,7 +23,7 @@ A positive direction is up or right. The regions are three equal spans from left
 | Type | Parameters and behavior |
 | --- | --- |
 | `volume` | `step` from 1 to 20 percent. Uses Omarchy's output routing, 100% cap, and OSD. |
-| `brightness` | `step` from 1 to 20 percent. Omarchy routes the command to the bar's screen. |
+| `brightness` | `step` from 1 to 20 percent. Optional `minimum` accepts the number `1` (default) or `0`. Omarchy targets the bar's screen. |
 | `microphone` | `step` from 1 to 20 percent. Adjusts the default PipeWire source with WirePlumber. |
 | `keyboard-light` | Uses the device's native backlight steps through Omarchy. |
 | `workspace` | Moves one slot in the bar screen's Omarchy workspace block. Stops at the ends. |
@@ -34,6 +34,12 @@ A positive direction is up or right. The regions are three equal spans from left
 | `sequence` | `actions` contains two to four non-nested action objects. Runs in order and stops on a reported error. |
 
 Keeping gestures on empty bar space is the default. With `override`, a matching gesture owns the wheel event even if the device has to accumulate a fractional step first. Hyprland shortcuts can consume some modifiers before the bar receives them, including Omarchy's default Super+wheel bindings.
+
+### Minimum display brightness
+
+Each brightness action has its own minimum, including actions in sequences. Existing settings with no `minimum` stop at 1%. Select **Minimum brightness → 0%** in the gesture editor or set the action to `{"type":"brightness","step":5,"minimum":0}` to allow a fully dark screen. Scroll up to recover. Some displays have a hardware floor, and Omarchy's DDC backend can clamp the request to 1%.
+
+Downward wheel events read the current level on the bar's monitor. A burst uses the same steps as separate ticks, including one point at a time at or below 5% with the default step. Bar Scroll sends a single absolute target for each batch. It skips writes at or below the limit and stops on a failed or invalid read. The setting leaves volume, keyboard backlight, and brightness keys unchanged.
 
 ## Example
 
@@ -49,7 +55,7 @@ Keeping gestures on empty bar space is the default. With `override`, a matching 
     },
     {
       "gesture": { "axis": "vertical", "modifiers": ["shift"], "monitor": "eDP-1" },
-      "action": { "type": "brightness", "step": 5 }
+      "action": { "type": "brightness", "step": 5, "minimum": 1 }
     },
     {
       "gesture": { "axis": "horizontal", "modifiers": ["ctrl"], "region": "right" },
