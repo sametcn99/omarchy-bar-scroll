@@ -2,7 +2,7 @@
 
 Assign actions to mouse-wheel gestures on the built-in Omarchy bar. The default binding adjusts volume in the empty parts of the bar. Bar Scroll adds no visible indicator and runs in the existing Omarchy shell.
 
-[Project website](https://sametcn99.github.io/omarchy-bar-scroll/) · Interactive demo, installation, and downloads · [Uninstall](#uninstall)
+[Omarchy Plugin Marketplace](https://omarchyplugins.com/plugin.html?id=sametcn99.bar-scroll) · [Project website, interactive demo and downloads](https://sametcn99.github.io/omarchy-bar-scroll/) · [Uninstall](#uninstall)
 
 ![Bar Scroll settings with a list of saved gestures and an Add gesture button](docs/screenshots/gesture-list.png)
 

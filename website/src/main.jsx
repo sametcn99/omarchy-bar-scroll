@@ -10,6 +10,7 @@ import gestureEditor from '../../docs/screenshots/gesture-editor.png';
 import jsonEditor from '../../docs/screenshots/json-editor.png';
 
 const repository = 'https://github.com/sametcn99/omarchy-bar-scroll';
+const marketplace = `https://omarchyplugins.com/plugin.html?id=${manifest.id}`;
 const releaseTag = 'v' + manifest.version;
 const screenshots = [gestureList, gestureEditor, jsonEditor];
 const sectionIds = ['features', 'screenshots', 'install', 'uninstall'];
@@ -92,6 +93,7 @@ function App() {
           <div className="install-intro">
             <h2>{text.install.title}</h2>
             <p>{text.install.requirement}</p>
+            <p><a href={marketplace}>{text.install.marketplace}</a></p>
             <p>{text.install.menuNote} <a href={`${repository}#add-the-menu-shortcuts`}>{text.install.menuLink}</a>.</p>
           </div>
           <ol className="install-steps">
